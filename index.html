@@ -1040,7 +1040,7 @@ function weekInfo(e,k){
   for(let i=0;i<7;i++){const dt=new Date(y,m-1,d-lead+i),kk=kd(dt);
     if(!inPeriod(kk)){partial=true;continue}
     if(st(e,kk)==='work'){days++;mins+=workOf(effSh(e,kk))}}
-  return{days,mins,partial};
+  const extra=Math.max(0,mins-2520);return{days,mins,partial,extra,extraLeft:600-extra}; // 42h + até 10h extras/semana (2h/dia x 5)
 }
 function gapWarn(e,k){
   const [y,m,d]=k.split('-').map(Number),s=effSh(e,k);
@@ -1119,13 +1119,13 @@ function renderPanel(){
   const cards=a=>a.length?a.map(e=>{
     const s=effSh(e,sel.k),raw=getSh(sel.k,e.id),id=esc(e.id),w=weekInfo(e,sel.k),ex=w.mins-2520,end=endOf(s);
     let wn=w.days>5?`<div class="wn">${w.days} dias na semana: a escala 5x2 permite 5.</div>`:'';
-    if(ex>0)wn+=`<div class="wn">Semana com ${hm(w.mins)}: ${hm(ex)} acima das 42h.</div>`;
+    if(ex>600)wn+=`<div class="wn">Semana com ${hm(w.mins)}: ${hm(ex)} de hora extra, acima do limite de 10h/semana.</div>`;else if(ex>0)wn+=`<div class="wn">${hm(ex)} de hora extra na semana (limite 10h; restam ${hm(600-ex)}).</div>`;
     if(gapWarn(e,sel.k))wn+='<div class="wn">Menos de 11h de descanso entre dois dias de trabalho.</div>';
     return `<div class="sh${shiftCls(e,sel.k,s)}"><div class="r1"><span>${esc(e.name)}${adjusted(e)?'<small>ajustado</small>':''}</span><button class="mini" data-act="mv" data-id="${id}">Folga</button></div>`
       +`<div class="r2"><button class="tmbtn" data-act="time" data-id="${id}" aria-label="Alterar horário de entrada de ${esc(e.name)}">${fm(s.s)}<i>›</i></button><span class="padb">${raw||fixedSh(e,sel.k)?'horário deste dia':'horário padrão'}</span>`
       +`<span class="seg"><button data-act="tp" data-t="0" data-id="${id}" aria-pressed="${s.x===0}">1h de intervalo</button><button data-act="tp" data-t="1" data-id="${id}" aria-pressed="${s.x===1}">2h de intervalo</button><button data-act="tp" data-t="2" data-id="${id}" aria-pressed="${s.x===2}">1h + 2h extra</button></span></div>`
       +`<div class="r3">${fm(s.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(s))} de trabalho, ${intLabel(s)}${paidSun(e,sel.k)?' · 2º domingo pago em hora':''}</div>`
-      +`<div class="w2">${w.partial?'Semana até 31/12':'Semana'}: ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}${ex>0?' · '+hm(ex)+' extra':''}</div>${wn}</div>`;
+      +`<div class="w2">${w.partial?'Semana até 31/12':'Semana'}: ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}${ex>0?' · '+hm(ex)+' de hora extra (limite 10h/semana)':''}</div>${wn}</div>`;
   }).join(''):'<p class="none">Ninguém</p>';
   const hasAdj=E().some(adjusted);
   $('panel').innerHTML=`<div class="ph"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Fechar painel">×</button></div>`
@@ -1622,10 +1622,14 @@ function audit(year,month){
           :'Folgas acima do padrão 5x2 na semana (jornada de '+hm(mins)+', abaixo das 42h).',
         'Regra da escala 5x2 de 42 horas configurada.',
         sunOff&&off>2?'Manter só uma folga de segunda a quinta na semana em que o domingo é folga.':'Confirmar se foi folga compensatória, férias ou ajuste intencional; senão, escalar o 5º dia.',days[6]);
-      if(mins>2520)add('legal',e,label,days[0],'Jornada semanal de '+hm(mins),
-        'Jornada acima das 42 horas semanais ('+hm(mins-2520)+' a mais), em geral por dias com 2h de intervalo e 10h de trabalho.',
-        'CLT, arts. 58 e 59 (jornada e horas extras) e convenção coletiva aplicável.',
-        'Reduzir dias com jornada estendida, pagar as horas extras ou compensar conforme a CCT.',days[6]);
+      if(mins>3120)add('legal',e,label,days[0],'Jornada semanal de '+hm(mins),
+        'Hora extra acima do limite: '+hm(mins-2520)+' na semana, quando o máximo é 10h (2h por dia em 5 dias), totalizando 52h com as 42h normais.',
+        'CLT, art. 59 (máximo de 2 horas extras por dia) e convenção coletiva aplicável.',
+        'Reduzir dias com jornada estendida até caber em 42h + 10h extras, pagar ou compensar conforme a CCT.',days[6]);
+      else if(mins>2520)add('oper',e,label,days[0],hm(mins-2520)+' de hora extra na semana',
+        'Dentro do limite de 10h extras por semana (2h por dia): semana de '+hm(mins)+' (42h normais + '+hm(mins-2520)+' extras, restam '+hm(3120-mins)+'). Pagar com adicional mínimo de 50% ou compensar.',
+        'CLT, art. 59, e CF, art. 7º, XVI.',
+        'Confirmar pagamento/compensação das horas extras da semana.',days[6]);
       mon.setDate(mon.getDate()+7);
     }
     // dias do período
@@ -1761,8 +1765,8 @@ function suggest(x){
     let kept=work,first='';
     if(work.length>5){const drop=work.filter(d=>free(e,d)).sort((a,b)=>cover(e,b)-cover(e,a)).slice(0,work.length-5);
       kept=work.filter(d=>!drop.includes(d));if(drop.length)first='Dar folga em '+drop.map(dayName).join(' e ')+'. '}
-    const excess=kept.reduce((t,d)=>t+workOf(effSh(e,d)),0)-2520;
-    if(excess<=0)return first+'Com isso a semana fica dentro das 42h.';
+    const excess=kept.reduce((t,d)=>t+workOf(effSh(e,d)),0)-3120; // teto 42h + 10h extras
+    if(excess<=0)return first+'Com isso a semana fica dentro das 42h + 10h extras.';
     const t=trimHours(e,kept,excess);
     return first+'Encurtar a saída — '+t.list.join('; ')+(t.rest>0?'. Ainda sobram '+hm(t.rest)+': pagar ou compensar':'')+'.';
   }
@@ -2024,14 +2028,14 @@ function fixIssue(x){
       kept=kept.filter(d=>!drop.includes(d));
       if(drop.length)first='Folga em '+drop.map(dayName).join(' e ')+'. ';
     }
-    let excess=kept.reduce((t,d)=>t+workOf(effSh(e,d)),0)-2520;
+    let excess=kept.reduce((t,d)=>t+workOf(effSh(e,d)),0)-3120; // teto 42h + 10h extras
     const done=[];
     kept.map(d=>({d,sh:effSh(e,d)})).sort((a,b)=>workOf(b.sh)-workOf(a.sh)).forEach(({d,sh})=>{
       const cut=Math.min(excess,workOf(sh)-504);
       if(cut>0){excess-=cut;setShId(e,d,{s:sh.s,x:sh.x,e:endOf(sh)-cut});done.push(dayName(d)+': saída às '+fm(endOf(sh)-cut))}
     });
     if(!first&&!done.length)return fail();
-    msg=first+(done.length?'Saída encurtada — '+done.join('; ')+'. ':'')+(excess>0?'Ainda sobram '+hm(excess)+' na semana: pagar ou compensar.':'Semana dentro das 42h.');
+    msg=first+(done.length?'Saída encurtada — '+done.join('; ')+'. ':'')+(excess>0?'Ainda sobram '+hm(excess)+' na semana: pagar ou compensar.':'Semana dentro das 42h + 10h extras.');
   }
   else if(e&&/de trabalho no dia/.test(x.detail)){
     const sh=effSh(e,k),ne=endOf(sh)-(workOf(sh)-600);
@@ -2129,7 +2133,7 @@ function renderBlockPop(){
       ${e.sex==='F'&&dt.getDay()===0?`<div class="bseg" role="group" aria-label="Segundo domingo pago em hora"><button data-bact="paid" class="paidb" aria-pressed="${paidSun(e,k)}">2º domingo pago em hora (trabalha) — rosa claro, só adm</button></div>`:''}
       <p class="tprev${paidSun(e,k)?' paidprev':sh.x===1?' br2prev':sh.x===2?' extraprev':''}">${fm(sh.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(sh))} de trabalho · ${intLabel(sh)}${paidSun(e,k)?' · 2º domingo pago em hora':''} · ${w.partial?'semana até 31/12':'semana'} com ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}.</p>`;
     if(w.days>5)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">${w.days} dias na semana: a escala 5x2 permite 5.</p>`;
-    if(w.mins>2520)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">Semana com ${hm(w.mins)}: ${hm(w.mins-2520)} acima das 42h.</p>`;
+    if(w.extra>600)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">Semana com ${hm(w.mins)}: ${hm(w.extra)} de hora extra, acima do limite de 10h/semana.</p>`;else if(w.extra>0)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">${hm(w.extra)} de hora extra na semana (limite 10h; restam ${hm(w.extraLeft)}).</p>`;
     if(gapWarn(e,k))h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">Menos de 11h de descanso entre dois dias de trabalho.</p>`;
   }else{
     h+=`<p class="tprev">Folga neste dia${dt.getDay()===0?' (domingo conta como um dos dois descansos da semana)':''}.</p>`;
