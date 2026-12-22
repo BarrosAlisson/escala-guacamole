@@ -508,10 +508,10 @@ document.documentElement.setAttribute('data-theme',m)})();
    Sem o #v=, só entra quem já fez login nesta aba/sessão do navegador. */
 window.__ADM_ACCOUNTS__={"ts":0,"list":[{"u":"GCNY","h":"2flmbru7im7"}]};window.__ADM_SES__='1hv7ooa3y34';
 try{
-  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe')&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
+  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe')&&!location.hash.startsWith('#semana-')&&!location.hash.startsWith('#mes-')&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
     document.documentElement.classList.add('locked');
 }catch(e){
-  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe'))document.documentElement.classList.add('locked');
+  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe')&&!location.hash.startsWith('#semana-')&&!location.hash.startsWith('#mes-'))document.documentElement.classList.add('locked');
 }
 </script>
 </head>
@@ -1364,25 +1364,11 @@ async function openSh(full){
   const emps=one?X.emps.filter(e=>e.sec===sector):X.emps,ids=new Set(emps.map(e=>e.id));
   const cut=(o,isSh)=>{const r={};for(const k in o){if(!inPeriod(k)||(days&&!days.has(k)))continue;const v={};for(const id in o[k])if(ids.has(id)){const val=o[k][id];v[id]=isSh&&val&&val.p?{s:val.s,x:val.x}:val}if(Object.keys(v).length)r[k]=v}return r};
   const base=location.href.split('#')[0].replace(/\/index\.html$/,'/');
-  let payload;
-  if(full)payload=shrink({emps,ov:cut(X.ov),sh:cut(X.sh,true),c:sector,t:themes,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000});
-  else{ // compacto: estado de cada pessoa/dia em 1 letra + só horários diferentes do padrão
-    const dayList=[...days].sort(),baseEmps=DEF().emps.map(empRow);
-    const list=emps.map(e=>{const i=baseEmps.indexOf(empRow(e));return i<0?JSON.parse(empRow(e)):i});
-    const d={},h={};
-    emps.forEach((e,j)=>{
-      d[j]=dayList.map(k=>{const o=X.ov[k]&&X.ov[k][e.id];const cur=o||(((FIXED[k]&&inTeam(e))||FIRST_AUTO.includes(k))?defSt(e,k):'blank');return cur==='work'?'W':cur==='off'?'O':'-'}).join('');
-      dayList.forEach(k=>{const sh=X.sh[k]&&X.sh[k][e.id];if(sh)h[k]=Object.assign(h[k]||{},{[j]:sh.p?{s:sh.s,x:sh.x}:sh})});
-    });
-    payload={v:4,c:sector,t:Object.keys(themes||{}).length?themes:undefined,
-      m:per==='mes'?ym:undefined,p:per==='semana'?week:undefined,w:per==='semana'?1:(viewMode==='semana'?1:undefined),
-      u:Math.floor(Date.now()/60000)*60000,d,h:Object.keys(h).length?h:undefined};
-    if(list.length!==baseEmps.length||list.some((x,i)=>x!==i))payload.e=list;
-  }
-  const url=base+'#v='+await enc(payload);
+  const url=full?base+'#v='+await enc(shrink({emps,ov:cut(X.ov),sh:cut(X.sh,true),c:sector,t:themes,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000}))
+    :base+(per==='semana'?'#semana-'+week:'#mes-'+ym)+(one?'-'+sector:''); // link curtinho fixo: mostra a escala publicada, travada no período
   $('shp').hidden=false;
   const perLabel=per==='semana'?'semana de '+fmtD(week)+' a '+fmtD(wEnd):cap(MONTHS[view.m])+' de '+view.y;
-  const what=full?'CÓPIA COMPLETA ('+PERIOD_LABEL+'). Guarde para você e não envie à equipe.':'Link só da '+perLabel+', pronto para copiar ou enviar no WhatsApp.';
+  const what=full?'CÓPIA COMPLETA ('+PERIOD_LABEL+'). Guarde para você e não envie à equipe.':'Link curtinho só da '+perLabel+' (escala publicada), pronto para copiar ou enviar no WhatsApp.';
   setLink(url,location.protocol==='file:'?'Atenção: o link só funciona depois que o site estiver publicado na internet.':what);
   if(full)$('wa').removeAttribute('href');
   else $('wa').href='https://wa.me/?text='+encodeURIComponent('Escala de trabalho do Guacamole'+(one?' — setor '+secName(sector):'')+' ('+perLabel+'): '+url);
@@ -2788,10 +2774,14 @@ $('mout').addEventListener('click',()=>{
 if(document.documentElement.classList.contains('locked'))setLocked(true);
 
 (async()=>{
-  if(location.hash.startsWith('#equipe')){
-    const teamSec=SECS.some(x=>x[0]===location.hash.slice(8))?location.hash.slice(8):null;
+  if(location.hash.startsWith('#equipe')||location.hash.startsWith('#semana-')||location.hash.startsWith('#mes-')){
+    const hm=location.hash.match(/^#(semana|mes)-(\d{4}-\d{2}(?:-\d{2})?)(?:-(salao|bar|cozinha|asg))?$/);
+    const teamSec=hm?(hm[3]||null):(SECS.some(x=>x[0]===location.hash.slice(8))?location.hash.slice(8):null);
     readOnly=true;document.body.classList.add('ro');
-    try{const o=window.__PUBLISHED__?expand(window.__PUBLISHED__):null;S=o?norm(o,false):norm(DEF(),false);if(teamSec){S.emps=S.emps.filter(e=>e.sec===teamSec);sector=teamSec}themes=normT(o&&o.t);pg=teamSec?'setor':'home';setStatus('Somente visualização. Escala publicada'+(o&&o.u?' em '+new Date(o.u).toLocaleDateString('pt-BR'):'')+'.')}
+    try{const o=window.__PUBLISHED__?expand(window.__PUBLISHED__):null;S=o?norm(o,false):norm(DEF(),false);if(teamSec){S.emps=S.emps.filter(e=>e.sec===teamSec);sector=teamSec}themes=normT(o&&o.t);
+    if(hm&&hm[1]==='semana'&&inPeriod(hm[2])){lockW=monOf(hm[2]);const we=addD(lockW,6);lockM=clampMonthKey((we>PERIOD_END?PERIOD_END:we).slice(0,7));view={y:2027,m:+lockM.slice(5,7)-1};weekStart=lockW;viewMode='semana';sel={t:'day',k:lockW<PERIOD_START?PERIOD_START:lockW};document.body.classList.add('locked-month','locked-week')}
+    if(hm&&hm[1]==='mes'){lockM=clampMonthKey(hm[2]);view={y:2027,m:+lockM.slice(5,7)-1};sel={t:'day',k:monthDays(lockM)[0]};document.body.classList.add('locked-month')}
+    pg=teamSec?'setor':'home';setStatus('Somente visualização. Escala publicada'+(o&&o.u?' em '+new Date(o.u).toLocaleDateString('pt-BR'):'')+'.')}
     catch(e){S=norm(DEF(),false);pg='home';setStatus('Somente visualização.')}
     applyView();render();
   }else if(location.hash.startsWith('#v=')){
