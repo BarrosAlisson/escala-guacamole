@@ -831,7 +831,7 @@ function renderSundays(){
       return `<button class="wblk work${shiftCls(e,k,sh)}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}${paidSun(e,k)?', 2º domingo pago em hora':''}. Toque para editar"><b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${paidSun(e,k)?'<small>2º domingo pago em hora</small>':''}${dot}</button>`;
     }).join('');
   }).join('');
-  $('sundays').innerHTML=`<div class="sundays-bar"><p class="hint">Domingos de ${cap(MONTHS[m])} de ${y} · ${secName(sector)} — só o adm vê esta aba. Toque em um bloco para editar folga/horário. ♀ 2 domingos no mês (o 2º pode ser pago em hora, trabalhando, em rosa claro só para o adm), ♂ pelo menos 1 de folga.</p><button class="gen" data-act="gen" data-s="${sector}">⚡ Gerar automaticamente</button></div>`
+  $('sundays').innerHTML=`<div class="sundays-bar"><p class="hint">Domingos de ${cap(MONTHS[m])} de ${y} · ${secName(sector)} — só o adm vê esta aba. Toque em um bloco para editar folga/horário. ♀ 2 domingos no mês (o 2º pode ser pago em hora, trabalhando, em rosa claro só para o adm), ♂ pelo menos 1 de folga.</p><button class="gen" data-act="gen" data-s="${sector}">⚡ Gerar semana automaticamente</button></div>`
     +(E().length?`<div class="wgrid" style="grid-template-columns:minmax(110px,170px) repeat(${suns.length},minmax(0,1fr))">${head}${rows}</div>`:'<p class="none">Nenhum funcionário neste setor.</p>');
 }
 const monthDays=ym=>{ym=clampMonthKey(ym);return calDays(+ym.slice(0,4),+ym.slice(5,7)-1).map(dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate()))};
@@ -1169,7 +1169,7 @@ document.addEventListener('keydown',ev=>{
 function renderTabs(){
   const vis=SECS.filter(x=>!readOnly||S.emps.some(e=>e.sec===x[0]));
   $('tabs').hidden=readOnly&&vis.length<2;
-  const gen=x=>readOnly?'':`<button class="gen" data-act="gen" data-s="${x[0]}" aria-label="Gerar escala de ${x[1]} para o mês em exibição" title="Gerar escala do mês">⚡ Gerar<span class="gs"> escala de ${x[1]}</span></button>`;
+  const gen=x=>readOnly?'':`<button class="gen" data-act="gen" data-s="${x[0]}" aria-label="Gerar escala de ${x[1]} apenas da semana em edição" title="Gerar escala da semana em edição">⚡ Gerar<span class="gs"> escala de ${x[1]}</span></button>`;
   let irr=()=>'' ;
   if(!readOnly){
     const a=audit(view.y,view.m);
@@ -1786,10 +1786,17 @@ function suggest(x){
     return e.name+' deve entrar em '+dayName(k)+' a partir das '+fm(endOf(prev)-1440+660)+'.';}
   return x.fix;
 }
-/* ---------- gerar a escala de um setor, só no mês em edição ----------
+/* ---------- gerar a escala de um setor, só na semana em edição ----------
    Regras: 5x2 (42h), folgas de segunda a quinta + domingos (♀ quinzenal, ♂ ao menos 1 no mês),
    no máximo 6 dias seguidos, 11h entre jornadas. Dias definidos pelo adm e outros meses não mudam. */
-function buildMonth(sec,y,m){
+function editWeekStart(){
+  const weeks=monthWeeks();
+  if(viewMode==='semana'){ensureWeek();return weekStart}
+  const ref=(typeof sel!=='undefined'&&sel&&sel.k)?sel.k:refKey,w=monOf(ref);
+  return weeks.includes(w)?w:(w<weeks[0]?weeks[0]:weeks[weeks.length-1]);
+}
+function buildMonth(sec,y,m,week){
+  const weekSet=new Set([0,1,2,3,4,5,6].map(i=>addD(week,i)));
   y=2027;m=Math.max(0,Math.min(11,m));
   const mem=S.emps.filter(e=>e.sec===sec),n=new Date(y,m+1,0).getDate();
   const first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)-7);
@@ -1801,7 +1808,7 @@ function buildMonth(sec,y,m){
     w:keys.map((k,i)=>inP[i]&&st(e,k)==='work'),
     // alvo da semana final parcial (27 a 31/12): dias de trabalho do padrão automático
     target:keys.map((k,i)=>inP[i]&&defSt(e,k)==='work'),
-    edit:keys.map((k,i)=>inM[i]&&inP[i]&&free(e,k))}));
+    edit:keys.map((k,i)=>weekSet.has(k)&&inP[i]&&free(e,k))})); // só a semana em edição
   // entrada padrão com 1h de intervalo nos dias gerados (em 01 a 03/01 vale
   // a saída compensada da primeira semana, que fecha as 42h)
   const shiftOf=(p,i)=>p.edit[i]?(firstWeekSh(p.e,keys[i])||{s:p.e.t,x:0}):effSh(p.e,keys[i]);
@@ -1831,7 +1838,7 @@ function buildMonth(sec,y,m){
     return c;
   }
   function dayCost(i){
-    if(!inM[i])return 0;
+    if(!weekSet.has(keys[i]))return 0;
     let off=0,earlyIn=0;
     for(const p of P){if(!p.w[i])off++;else if(p.e.t<=720)earlyIn++}
     let c=off*off*6;
@@ -1877,9 +1884,10 @@ function buildMonth(sec,y,m){
 }
 
 function generate(sec){
-  const {y,m}=view,label=secName(sec)+' · '+cap(MONTHS[m])+' de '+y+(m===0?' (primeira semana de 28/12/2026 a 03/01/2027 mantida)':'');
+  const {y,m}=view,week=editWeekStart(),wEnd=addD(week,6)>PERIOD_END?PERIOD_END:addD(week,6);
+  const label=secName(sec)+' · semana de '+fmtD(week)+' a '+fmtD(wEnd);
   if(!S.emps.some(e=>e.sec===sec)){toast('Não há colaboradores neste setor.');return}
-  const {keys,P}=buildMonth(sec,y,m);
+  const {keys,P}=buildMonth(sec,y,m,week);
   if(!genUndo)genUndo={ov:JSON.stringify(S.ov),sh:JSON.stringify(S.sh)};
   P.forEach(p=>keys.forEach((k,i)=>{
     if(!p.edit[i])return;
@@ -1890,12 +1898,14 @@ function generate(sec){
     if(S.ov[k]&&!Object.keys(S.ov[k]).length)delete S.ov[k];
   }));
   changed();
-  const a=audit(y,m),ids=new Set(P.map(p=>p.e.id)),left=a.legal.filter(x=>ids.has(x.id)).length;
-  toast('Escala gerada: '+label+'. '+(left?left+' irregularidade(s) do setor ainda aparecem na Contingência.':'Nenhuma irregularidade legal no setor.'));
+  const a=audit(y,m),ids=new Set(P.map(p=>p.e.id));
+  const left=a.legal.filter(x=>ids.has(x.id)&&x.sortKey>=week&&x.sortKey<=wEnd).length;
+  toast('Escala gerada: '+label+'. '+(left?left+' irregularidade(s) do setor nesta semana ainda aparecem na Contingência.':'Nenhuma irregularidade legal no setor nesta semana.'));
 }
 function askGenerate(sec){
   if(panelOpen){if(unsaved){toast('Salve ou cancele as alterações abertas antes de gerar.');return}discardPanel()}
-  askConfirm('Gerar a escala de '+secName(sec)+' para '+cap(MONTHS[view.m])+' de 2027? Folgas e horários ajustados deste setor no mês serão substituídos. Dias que você definiu'+(view.m===0?', a primeira semana de 28/12/2026 a 03/01/2027':'')+' e outros meses não mudam.',()=>generate(sec),'Gerar');
+  const week=editWeekStart(),wEnd=addD(week,6)>PERIOD_END?PERIOD_END:addD(week,6);
+  askConfirm('Gerar a escala de '+secName(sec)+' apenas da semana de '+fmtD(week)+' a '+fmtD(wEnd)+', respeitando as leis (5x2, 42h + até 10h extras, domingos, 11h entre jornadas) e os horários padrão? Folgas e horários ajustados deste setor nesta semana serão substituídos. Dias que você definiu e as outras semanas não mudam.',()=>generate(sec),'Gerar semana');
 }
 function undoGenerate(){
   if(!genUndo)return;
