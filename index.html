@@ -477,6 +477,10 @@ body.setor .tg .gen{border-left:1px solid var(--line);border-radius:999px 0 0 99
 /* ---------- baixar print (imagem/PDF) em modo de exibição ---------- */
 .dlgroup{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 body.ro .dlgroup{display:none}
+body.ro #vm-dom{display:none}
+.sundays-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.sundays-bar .hint{margin:0;flex:1;min-width:220px}
+.wname small{color:var(--mut);font-weight:700}
 .dlbtn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-weight:700;color:var(--ink)}
 .dlbtn:hover{border-color:var(--btn);color:var(--btn)}
 .dlbtn svg{flex:none}
@@ -526,6 +530,7 @@ try{
         <div class="vseg" role="group" aria-label="Tipo de visualização da escala">
           <button data-act="vmode" data-v="mes" id="vm-mes" aria-pressed="true">Mês</button>
           <button data-act="vmode" data-v="semana" id="vm-sem" aria-pressed="false">Semana</button>
+          <button data-act="vmode" data-v="domingos" id="vm-dom" aria-pressed="false">Domingos do mês</button>
         </div>
         <div class="wchips" id="wchips" hidden></div>
         <div class="dlgroup" role="group" aria-label="Baixar a escala em modo de exibição">
@@ -536,6 +541,7 @@ try{
       <div class="wdh" id="wdh"></div>
       <div class="grid" id="grid"></div>
       <div id="week" hidden></div>
+      <div id="sundays" hidden></div>
       <p class="none" id="em" hidden></p>
       <div class="legend"><span><i class="work"></i>Trabalha</span><span><i class="br2"></i>2h de intervalo</span><span><i class="off"></i>Folga</span><span><i class="hg"></i>Feriado</span><span><i class="pf"></i>Ponto facultativo</span><span id="st"></span></div>
     </section>
@@ -757,15 +763,19 @@ function setShId(e,k,val){
   if(!Object.keys(o).length)delete S.sh[k];
 }
 function setViewMode(v){
+  if(readOnly&&v==='domingos')v='mes';
   viewMode=v;
   if(!readOnly)try{localStorage.setItem(LS+'-visao',v)}catch(e){}
   renderWeekBar();
 }
 function renderWeekBar(){
-  const sem=viewMode==='semana';
-  $('vm-mes').classList.toggle('on',!sem);$('vm-mes').setAttribute('aria-pressed',!sem);
+  if(readOnly&&viewMode==='domingos')viewMode='mes';
+  const sem=viewMode==='semana',dom=viewMode==='domingos'&&!readOnly;
+  $('vm-mes').classList.toggle('on',!sem&&!dom);$('vm-mes').setAttribute('aria-pressed',!sem&&!dom);
   $('vm-sem').classList.toggle('on',sem);$('vm-sem').setAttribute('aria-pressed',sem);
-  $('wdh').hidden=sem;$('grid').hidden=sem;$('week').hidden=!sem;$('wchips').hidden=!sem;
+  const vd=$('vm-dom');if(vd){vd.classList.toggle('on',dom);vd.setAttribute('aria-pressed',dom);vd.hidden=readOnly}
+  $('wdh').hidden=sem||dom;$('grid').hidden=sem||dom;$('week').hidden=!sem;$('sundays').hidden=!dom;$('wchips').hidden=!sem;
+  if(dom){syncDlLabels();renderSundays();return}
   if(!sem){syncDlLabels();return}
   const weeks=ensureWeek();
   syncDlLabels();
@@ -798,6 +808,22 @@ function renderWeek(){
   }).join('')).join('');
   $('week').innerHTML=(E().length?`<div class="wgrid">${head}${rows}</div>`
     +`<p class="whint">${keys.some(k=>!inPeriod(k))?'Última semana do período: a escala termina em 31/12/2027.':readOnly?'Semana de segunda a domingo.':'Semana de segunda a domingo. Toque em um bloco para editar o horário ou a folga da pessoa naquele dia.'}</p>`:'');
+}
+function renderSundays(){
+  if(readOnly){$('sundays').innerHTML='';return}
+  const{y,m}=view,suns=calDays(y,m).filter(dt=>dt.getDay()===0&&dt.getMonth()===m).map(dt=>kd(dt)).filter(inPeriod);
+  const head='<div></div>'+suns.map(k=>{const hi=holInfo(k);return `<div class="whd${hi?(hi.cat==='facultativo'?' fac':' hol'):''}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>Domingo</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`}).join('');
+  const rows=E().map(e=>{
+    const offs=suns.filter(k=>st(e,k)==='off').length,alvo=e.sex==='F'?2:1,ok=offs>=alvo;
+    return `<div class="wname"><b>${esc(e.name)}</b><small>${e.sex==='F'?'♀':'♂'} ${offs} de ${alvo} domingo(s) de folga ${ok?'✓':'⚠'}</small></div>`+suns.map(k=>{
+      const adj=!!((S.ov[k]&&S.ov[k][e.id])||getSh(k,e.id)),dot=adj?'<i class="adj" title="Ajustado manualmente"></i>':'';
+      if(st(e,k)==='off')return `<button class="wblk off" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: folga. Toque para editar"><b>Folga</b>${dot}</button>`;
+      const sh=effSh(e,k),end=endOf(sh);
+      return `<button class="wblk work${sh.x?' br2':''}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}. Toque para editar"><b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${dot}</button>`;
+    }).join('');
+  }).join('');
+  $('sundays').innerHTML=`<div class="sundays-bar"><p class="hint">Domingos de ${cap(MONTHS[m])} de ${y} · ${secName(sector)} — só o adm vê esta aba. Toque em um bloco para editar folga/horário. ♀ 2 domingos de folga no mês, ♂ pelo menos 1.</p><button class="gen" data-act="gen" data-s="${sector}">⚡ Gerar automaticamente</button></div>`
+    +(E().length?`<div class="wgrid" style="grid-template-columns:minmax(110px,170px) repeat(${suns.length},minmax(0,1fr))">${head}${rows}</div>`:'<p class="none">Nenhum funcionário neste setor.</p>');
 }
 const monthDays=ym=>{ym=clampMonthKey(ym);return calDays(+ym.slice(0,4),+ym.slice(5,7)-1).map(dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate()))};
 const todayOpen=()=>!lockM||monthDays(lockM).includes(kd(new Date()));
