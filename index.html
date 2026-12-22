@@ -155,7 +155,7 @@ details{margin-top:14px;color:var(--mut);font-size:14px}summary{cursor:pointer}
 .sc select{margin-left:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 #em{margin-top:12px}
 
-:root{--wk:var(--pu);--br2:#2563eb;--on-br2:#fff;--of:var(--ye);--today:var(--pu);--sel:var(--pu);--tab:var(--pu);--btn:var(--pu);--wa:#1a7f43;--on-wk:#fff;--on-of:#1c1220;--on-tab:#fff;--on-btn:#fff;--on-wa:#fff;--on-hg:var(--ink)}
+:root{--wk:var(--pu);--br2:#2563eb;--extra:#ea580c;--on-extra:#fff;--paid:#fbcfe8;--on-paid:#831843;--on-br2:#fff;--of:var(--ye);--today:var(--pu);--sel:var(--pu);--tab:var(--pu);--btn:var(--pu);--wa:#1a7f43;--on-wk:#fff;--on-of:#1c1220;--on-tab:#fff;--on-btn:#fff;--on-wa:#fff;--on-hg:var(--ink)}
 .day.today b{color:var(--today)}
 .day.sel{border-color:var(--sel)}
 .work{background:var(--wk);color:var(--on-wk)}.off{background:var(--of);color:var(--on-of)}
@@ -459,6 +459,15 @@ body.setor .tg .gen{border-left:1px solid var(--line);border-radius:999px 0 0 99
 .tm .rncx{padding:7px 14px;background:var(--line);color:var(--ink);font-weight:700}
 /* ---------- 2h de intervalo: cor própria (azul por padrão; muda em Configurações > Cores da página) ---------- */
 .wblk.work.br2,.sh.br2{background:var(--br2);color:var(--on-br2)}
+.wblk.work.extra,.sh.extra{background:var(--extra);color:var(--on-extra)}
+.wblk.work.paid,.sh.paid{background:var(--paid);color:var(--on-paid)}
+.legend i.extra{background:var(--extra)}.legend i.paid{background:var(--paid)}
+body.ro .paidleg{display:none}
+.bseg button.extrab[aria-pressed="true"]{background:var(--extra);color:var(--on-extra)}
+.bseg button.paidb[aria-pressed="true"]{background:var(--paid);color:var(--on-paid)}
+.tprev.extraprev{background:var(--extra);color:var(--on-extra)}
+.tprev.paidprev{background:var(--paid);color:var(--on-paid)}
+.lst small.extra{display:inline-block;margin-top:2px;padding:1px 8px;border-radius:999px;background:var(--extra);color:var(--on-extra);font-weight:700}
 .legend i.br2{background:var(--br2)}
 .bseg button.br2b[aria-pressed="true"]{background:var(--br2);color:var(--on-br2)}
 .tprev.br2prev{background:var(--br2);color:var(--on-br2)}
@@ -543,7 +552,7 @@ try{
       <div id="week" hidden></div>
       <div id="sundays" hidden></div>
       <p class="none" id="em" hidden></p>
-      <div class="legend"><span><i class="work"></i>Trabalha</span><span><i class="br2"></i>2h de intervalo</span><span><i class="off"></i>Folga</span><span><i class="hg"></i>Feriado</span><span><i class="pf"></i>Ponto facultativo</span><span id="st"></span></div>
+      <div class="legend"><span><i class="work"></i>Trabalha</span><span><i class="br2"></i>2h de intervalo</span><span><i class="extra"></i>1h de intervalo + 2h extra</span><span class="paidleg"><i class="paid"></i>2º domingo pago em hora (só adm)</span><span><i class="off"></i>Folga</span><span><i class="hg"></i>Feriado</span><span><i class="pf"></i>Ponto facultativo</span><span id="st"></span></div>
     </section>
     <aside class="panel" id="panel"></aside>
   </div>
@@ -803,8 +812,8 @@ function renderWeek(){
     }
     const sh=effSh(e,k),end=endOf(sh);
     const inner=`<b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${dot}`;
-    return readOnly?`<div class="wblk work${sh.x?' br2':''}">${inner}</div>`
-      :`<button class="wblk work${sh.x?' br2':''}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, ${WD[i]} ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}, com ${sh.x?'2h':'1h'} de intervalo. Toque para editar">${inner}</button>`;
+    return readOnly?`<div class="wblk work${shiftCls(e,k,sh)}">${inner}</div>`
+      :`<button class="wblk work${shiftCls(e,k,sh)}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, ${WD[i]} ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}, com ${intLabel(sh)}${paidSun(e,k)?', 2º domingo pago em hora':''}. Toque para editar">${inner}</button>`;
   }).join('')).join('');
   $('week').innerHTML=(E().length?`<div class="wgrid">${head}${rows}</div>`
     +`<p class="whint">${keys.some(k=>!inPeriod(k))?'Última semana do período: a escala termina em 31/12/2027.':readOnly?'Semana de segunda a domingo.':'Semana de segunda a domingo. Toque em um bloco para editar o horário ou a folga da pessoa naquele dia.'}</p>`:'');
@@ -814,15 +823,15 @@ function renderSundays(){
   const{y,m}=view,suns=calDays(y,m).filter(dt=>dt.getDay()===0&&dt.getMonth()===m).map(dt=>kd(dt)).filter(inPeriod);
   const head='<div></div>'+suns.map(k=>{const hi=holInfo(k);return `<div class="whd${hi?(hi.cat==='facultativo'?' fac':' hol'):''}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>Domingo</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`}).join('');
   const rows=E().map(e=>{
-    const offs=suns.filter(k=>st(e,k)==='off').length,alvo=e.sex==='F'?2:1,ok=offs>=alvo;
-    return `<div class="wname"><b>${esc(e.name)}</b><small>${e.sex==='F'?'♀':'♂'} ${offs} de ${alvo} domingo(s) de folga ${ok?'✓':'⚠'}</small></div>`+suns.map(k=>{
+    const offs=suns.filter(k=>st(e,k)==='off').length,pagos=suns.filter(k=>paidSun(e,k)).length,alvo=e.sex==='F'?2:1,ok=offs+pagos>=alvo;
+    return `<div class="wname"><b>${esc(e.name)}</b><small>${e.sex==='F'?'♀':'♂'} ${offs} folga(s)${pagos?' + '+pagos+' pago em hora':''} de ${alvo} domingo(s) ${ok?'✓':'⚠'}</small></div>`+suns.map(k=>{
       const adj=!!((S.ov[k]&&S.ov[k][e.id])||getSh(k,e.id)),dot=adj?'<i class="adj" title="Ajustado manualmente"></i>':'';
       if(st(e,k)==='off')return `<button class="wblk off" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: folga. Toque para editar"><b>Folga</b>${dot}</button>`;
       const sh=effSh(e,k),end=endOf(sh);
-      return `<button class="wblk work${sh.x?' br2':''}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}. Toque para editar"><b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${dot}</button>`;
+      return `<button class="wblk work${shiftCls(e,k,sh)}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}${paidSun(e,k)?', 2º domingo pago em hora':''}. Toque para editar"><b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${paidSun(e,k)?'<small>2º domingo pago em hora</small>':''}${dot}</button>`;
     }).join('');
   }).join('');
-  $('sundays').innerHTML=`<div class="sundays-bar"><p class="hint">Domingos de ${cap(MONTHS[m])} de ${y} · ${secName(sector)} — só o adm vê esta aba. Toque em um bloco para editar folga/horário. ♀ 2 domingos de folga no mês, ♂ pelo menos 1.</p><button class="gen" data-act="gen" data-s="${sector}">⚡ Gerar automaticamente</button></div>`
+  $('sundays').innerHTML=`<div class="sundays-bar"><p class="hint">Domingos de ${cap(MONTHS[m])} de ${y} · ${secName(sector)} — só o adm vê esta aba. Toque em um bloco para editar folga/horário. ♀ 2 domingos no mês (o 2º pode ser pago em hora, trabalhando, em rosa claro só para o adm), ♂ pelo menos 1 de folga.</p><button class="gen" data-act="gen" data-s="${sector}">⚡ Gerar automaticamente</button></div>`
     +(E().length?`<div class="wgrid" style="grid-template-columns:minmax(110px,170px) repeat(${suns.length},minmax(0,1fr))">${head}${rows}</div>`:'<p class="none">Nenhum funcionário neste setor.</p>');
 }
 const monthDays=ym=>{ym=clampMonthKey(ym);return calDays(+ym.slice(0,4),+ym.slice(5,7)-1).map(dt=>key(dt.getFullYear(),dt.getMonth(),dt.getDate()))};
@@ -1008,13 +1017,17 @@ function firstWeekSh(e,k){
   return{s:e.t,x:0,e:e.t+mins+60};
 }
 const endOf=s=>s.e||s.s+dur(s.x);
-const workOf=s=>endOf(s)-s.s-(s.x?120:60);
+const intOf=s=>s.x===1?120:60;
+const intLabel=s=>s.x===1?'2h de intervalo':s.x===2?'1h de intervalo + 2h extra':'1h de intervalo';
+const shiftCls=(e,k,sh)=>!readOnly&&paidSun(e,k)?' paid':sh.x===1?' br2':sh.x===2?' extra':'';
+const workOf=s=>endOf(s)-s.s-intOf(s);
 const autoOff=(e,k)=>{if(!inPeriod(k))return false;const set=genOff()[e.id];return!!(set&&set.has(k))};
 const defSt=(e,k)=>!inPeriod(k)?'off':FIXED[k]&&inTeam(e)?(FIXED[k][e.name]?'work':'off'):(autoOff(e,k)?'off':'work');
 const st=(e,k)=>{if(!inPeriod(k))return 'off';const o=S.ov[k]&&S.ov[k][e.id];return o||defSt(e,k)};
+const paidSun=(e,k)=>e.sex==='F'&&new Date(k+'T12:00:00').getDay()===0&&!!(getSh(k,e.id)&&getSh(k,e.id).p)&&st(e,k)==='work';
 const setStatus=t=>{$('st').textContent=t};
 const SLOTS=[];for(let m=480;m<=1080;m+=30)SLOTS.push(m); // 08h00 às 18h00, de 30 em 30 min
-const dur=x=>x?720:564,wk=x=>x?600:504;
+const dur=x=>x===1?720:x===2?684:564,wk=x=>x===1?600:x===2?624:504;
 const fm=m=>{m%=1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
 const hm=m=>Math.floor(m/60)+'h'+pad(m%60);
 const fmtD=k=>k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
@@ -1108,10 +1121,10 @@ function renderPanel(){
     let wn=w.days>5?`<div class="wn">${w.days} dias na semana: a escala 5x2 permite 5.</div>`:'';
     if(ex>0)wn+=`<div class="wn">Semana com ${hm(w.mins)}: ${hm(ex)} acima das 42h.</div>`;
     if(gapWarn(e,sel.k))wn+='<div class="wn">Menos de 11h de descanso entre dois dias de trabalho.</div>';
-    return `<div class="sh${s.x?' br2':''}"><div class="r1"><span>${esc(e.name)}${adjusted(e)?'<small>ajustado</small>':''}</span><button class="mini" data-act="mv" data-id="${id}">Folga</button></div>`
+    return `<div class="sh${shiftCls(e,sel.k,s)}"><div class="r1"><span>${esc(e.name)}${adjusted(e)?'<small>ajustado</small>':''}</span><button class="mini" data-act="mv" data-id="${id}">Folga</button></div>`
       +`<div class="r2"><button class="tmbtn" data-act="time" data-id="${id}" aria-label="Alterar horário de entrada de ${esc(e.name)}">${fm(s.s)}<i>›</i></button><span class="padb">${raw||fixedSh(e,sel.k)?'horário deste dia':'horário padrão'}</span>`
-      +`<span class="seg"><button data-act="tp" data-t="0" data-id="${id}" aria-pressed="${!s.x}">1h de intervalo</button><button data-act="tp" data-t="1" data-id="${id}" aria-pressed="${!!s.x}">2h de intervalo</button></span></div>`
-      +`<div class="r3">${fm(s.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(s))} de trabalho, ${s.x?'2h':'1h'} de intervalo</div>`
+      +`<span class="seg"><button data-act="tp" data-t="0" data-id="${id}" aria-pressed="${s.x===0}">1h de intervalo</button><button data-act="tp" data-t="1" data-id="${id}" aria-pressed="${s.x===1}">2h de intervalo</button><button data-act="tp" data-t="2" data-id="${id}" aria-pressed="${s.x===2}">1h + 2h extra</button></span></div>`
+      +`<div class="r3">${fm(s.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(s))} de trabalho, ${intLabel(s)}${paidSun(e,sel.k)?' · 2º domingo pago em hora':''}</div>`
       +`<div class="w2">${w.partial?'Semana até 31/12':'Semana'}: ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}${ex>0?' · '+hm(ex)+' extra':''}</div>${wn}</div>`;
   }).join(''):'<p class="none">Ninguém</p>';
   const hasAdj=E().some(adjusted);
@@ -1175,7 +1188,7 @@ function renderPop(){
   const F=E().filter(e=>st(e,sel.k)==='off');
   const row=e=>{
     const s=effSh(e,sel.k),end=endOf(s);
-    return`<li><span>${esc(e.name)}<small${s.x?' class="br2"':''}>${s.x?'2h':'1h'} de intervalo${getSh(sel.k,e.id)?' · horário ajustado':''}</small></span><b>${fm(s.s)} às ${fm(end)}${end>=1440?'<small>dia seguinte</small>':''}</b></li>`;
+    return`<li><span>${esc(e.name)}<small${s.x===1?' class="br2"':s.x===2?' class="extra"':''}>${intLabel(s)}${getSh(sel.k,e.id)?' · horário ajustado':''}</small></span><b>${fm(s.s)} às ${fm(end)}${end>=1440?'<small>dia seguinte</small>':''}</b></li>`;
   };
   $('pc').innerHTML=`<div class="ph"><h2 id="pt">${esc(cap(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})))}</h2><button class="x" data-act="pclose" aria-label="Fechar">×</button></div>`
     +(hi?`<p class="hl${hi.cat==='facultativo'?' fac':''}">${CATL[hi.cat]}: ${esc(hi.name)}</p>`:'')
@@ -1236,8 +1249,8 @@ document.addEventListener('click',ev=>{
   else if(a==='tp'){
     const e=S.emps.find(x=>x.id===b.dataset.id);if(!e)return;
     const cur=effSh(e,sel.k),o=S.sh[sel.k]=S.sh[sel.k]||{};
-    const nx={s:cur.s,x:+b.dataset.t};if(cur.e)nx.e=cur.e;
-    if(!nx.e&&nx.s===e.t&&nx.x===0&&!fixedSh(e,sel.k))delete o[e.id];else o[e.id]=nx;
+    const nx={s:cur.s,x:+b.dataset.t};if(cur.e)nx.e=cur.e;if(cur.p)nx.p=1;
+    if(!nx.e&&!nx.p&&nx.s===e.t&&nx.x===0&&!fixedSh(e,sel.k))delete o[e.id];else o[e.id]=nx;
     if(!Object.keys(o).length)delete S.sh[sel.k];
     changed();
   }
@@ -1532,7 +1545,7 @@ function openHoje(){
   const by=(a,b)=>effSh(a,k).s-effSh(b,k).s;
   const row=e=>{
     const s=effSh(e,k),end=endOf(s);
-    return`<li><span>${esc(e.name)}<small${s.x?' class="br2"':''}>${s.x?'2h':'1h'} de intervalo</small></span><b>${fm(s.s)} às ${fm(end)}${end>=1440?'<small>dia seguinte</small>':''}</b></li>`;
+    return`<li><span>${esc(e.name)}<small${s.x===1?' class="br2"':s.x===2?' class="extra"':''}>${intLabel(s)}</small></span><b>${fm(s.s)} às ${fm(end)}${end>=1440?'<small>dia seguinte</small>':''}</b></li>`;
   };
   let tot=0;
   const secs=SECS.filter(x=>!readOnly||S.emps.some(e=>e.sec===x[0])).map(x=>{
@@ -1630,7 +1643,7 @@ function audit(year,month){
         'Jornada diária acima de 10 horas.',
         'CLT, art. 59 (máximo de 2 horas extras diárias).',
         'Reduzir a jornada do dia ou redistribuir o turno.');
-      const interval=s.x?120:60;
+      const interval=intOf(s);
       if(interval<60||interval>120)add('legal',e,fmtD(k),k,'Intervalo de '+hm(interval),
         'Intervalo intrajornada fora do padrão de 1h a 2h para jornada acima de 6 horas.',
         'CLT, art. 71.',
@@ -1664,11 +1677,11 @@ function audit(year,month){
     const months=month==null?[0,1,2,3,4,5,6,7,8,9,10,11]:[month];
     months.forEach(m=>{
       let suns=0;const n=new Date(year,m+1,0).getDate();
-      for(let d=1;d<=n;d++){const dt=new Date(year,m,d);if(dt.getDay()===0&&st(e,kd(dt))==='off')suns++}
+      for(let d=1;d<=n;d++){const dt=new Date(year,m,d);if(dt.getDay()===0&&(st(e,kd(dt))==='off'||paidSun(e,kd(dt))))suns++}
       const need=e.sex==='F'?2:1;
       if(suns<need)add('legal',e,cap(MONTHS[m])+' de '+year,year+'-'+pad(m+1)+'-01',
         suns+' domingo(s) de folga no mês',
-        (e.sex==='F'?'Colaboradora sem os dois domingos de folga do mês (descanso dominical quinzenal).':'Colaborador sem domingo de folga no mês.'),
+        (e.sex==='F'?'Colaboradora sem os dois domingos do mês (folga ou 2º domingo pago em hora).':'Colaborador sem domingo de folga no mês.'),
         e.sex==='F'?'CLT, art. 386 (descanso dominical quinzenal das mulheres).':'Lei nº 605/1949, art. 1º, e CLT, art. 67.',
         'Trocar uma folga de segunda a quinta por um domingo do mês, mantendo 2 descansos naquela semana.',year+'-'+pad(m+1)+'-'+pad(n));
     });
@@ -2109,9 +2122,11 @@ function renderBlockPop(){
       <button class="btm" data-bact="time" aria-label="Alterar horário de entrada de ${esc(e.name)}">${fm(sh.s)} <i>›</i></button>
       <span class="padb" style="color:var(--mut)">${getSh(k,e.id)||fixedSh(e,k)?'horário deste dia':firstWeekSh(e,k)?'saída ajustada para fechar 42h na primeira semana':'horário padrão'}</span></div>
       <div class="bseg" role="group" aria-label="Intervalo">
-      <button data-bact="tp" data-t="0" aria-pressed="${!sh.x}">1h de intervalo</button>
-      <button data-bact="tp" data-t="1" class="br2b" aria-pressed="${!!sh.x}">2h de intervalo</button></div>
-      <p class="tprev${sh.x?' br2prev':''}">${fm(sh.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(sh))} de trabalho · ${sh.x?'2h':'1h'} de intervalo · ${w.partial?'semana até 31/12':'semana'} com ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}.</p>`;
+      <button data-bact="tp" data-t="0" aria-pressed="${sh.x===0}">1h de intervalo</button>
+      <button data-bact="tp" data-t="1" class="br2b" aria-pressed="${sh.x===1}">2h de intervalo</button>
+      <button data-bact="tp" data-t="2" class="extrab" aria-pressed="${sh.x===2}">1h + 2h extra</button></div>
+      ${e.sex==='F'&&dt.getDay()===0?`<div class="bseg" role="group" aria-label="Segundo domingo pago em hora"><button data-bact="paid" class="paidb" aria-pressed="${paidSun(e,k)}">2º domingo pago em hora (trabalha) — rosa claro, só adm</button></div>`:''}
+      <p class="tprev${paidSun(e,k)?' paidprev':sh.x===1?' br2prev':sh.x===2?' extraprev':''}">${fm(sh.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(sh))} de trabalho · ${intLabel(sh)}${paidSun(e,k)?' · 2º domingo pago em hora':''} · ${w.partial?'semana até 31/12':'semana'} com ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}.</p>`;
     if(w.days>5)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">${w.days} dias na semana: a escala 5x2 permite 5.</p>`;
     if(w.mins>2520)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">Semana com ${hm(w.mins)}: ${hm(w.mins-2520)} acima das 42h.</p>`;
     if(gapWarn(e,k))h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">Menos de 11h de descanso entre dois dias de trabalho.</p>`;
@@ -2134,10 +2149,15 @@ $('bpop').addEventListener('click',ev=>{
   if(a==='time'){openTime({mode:'day',id:e.id,k});return}
   if(a==='work'||a==='off')setOvId(e,k,a);
   else if(a==='tp'){
-    const cur=effSh(e,k),nx={s:cur.s,x:+b.dataset.t};if(cur.e)nx.e=cur.e;
+    const cur=effSh(e,k),nx={s:cur.s,x:+b.dataset.t};if(cur.e)nx.e=cur.e;if(cur.p)nx.p=1;
     const base=fixedSh(e,k)||firstWeekSh(e,k);
-    const isBase=base?nx.s===base.s&&nx.x===base.x&&nx.e===base.e:(!nx.e&&nx.s===e.t&&nx.x===0);
+    const isBase=!nx.p&&(base?nx.s===base.s&&nx.x===base.x&&nx.e===base.e:(!nx.e&&nx.s===e.t&&nx.x===0));
     setShId(e,k,isBase?null:nx);
+  }
+  else if(a==='paid'){
+    const cur=effSh(e,k);
+    if(paidSun(e,k)){const nx={s:cur.s,x:cur.x};if(cur.e)nx.e=cur.e;setShId(e,k,(!nx.e&&nx.s===e.t&&nx.x===0)?null:nx)}
+    else{setOvId(e,k,'work');const nx={s:cur.s,x:cur.x,p:1};if(cur.e)nx.e=cur.e;setShId(e,k,nx)}
   }
   else if(a==='reset'){setOvId(e,k,defSt(e,k));setShId(e,k,null)}
   changed();renderBlockPop();
@@ -2161,9 +2181,9 @@ function syncDlLabels(){
 function printColors(){
   // cores do setor no modo claro (print), respeitando as cores escolhidas
   const t=eff(themes,sector);
-  const D={bg:'#fbf8fb',card:'#ffffff',ink:'#1c1220',mut:'#6d5f72',line:'#e6dde8',wk:'#7e3b7f',br2:'#2563eb',of:'#fccd35',hg:'#cdeccf',pf:'#fff0b3',btn:'#7e3b7f'};
+  const D={bg:'#fbf8fb',card:'#ffffff',ink:'#1c1220',mut:'#6d5f72',line:'#e6dde8',wk:'#7e3b7f',br2:'#2563eb',extra:'#ea580c',of:'#fccd35',hg:'#cdeccf',pf:'#fff0b3',btn:'#7e3b7f'};
   const c={};for(const k in D)c[k]=HEX.test(t[k]||'')?t[k]:D[k];
-  c.onWk=onc(c.wk);c.onBr2=onc(c.br2);c.onOf=onc(c.of);c.onHg=onc(c.hg);c.onPf=onc(c.pf);
+  c.onWk=onc(c.wk);c.onBr2=onc(c.br2);c.onExtra=onc(c.extra);c.onOf=onc(c.of);c.onHg=onc(c.hg);c.onPf=onc(c.pf);
   return c;
 }
 function rrPath(x,px,py,w,h,r){
@@ -2283,8 +2303,8 @@ function buildPrintSheet(){
         return;
       }
       const sh=effSh(e,col.k),end=endOf(sh),star=end>=1440?'*':'';
-      cell(px,py,cellW,rowH,sh.x?c.br2:c.wk,null);
-      x.fillStyle=sh.x?c.onBr2:c.onWk;
+      cell(px,py,cellW,rowH,sh.x===1?c.br2:sh.x===2?c.extra:c.wk,null);
+      x.fillStyle=sh.x===1?c.onBr2:sh.x===2?c.onExtra:c.onWk;
       if(sem){
         // bloco padrão da tela: entrada em cima e "às saída" embaixo,
         // no tamanho padrão; o intervalo de 2h aparece só pela cor
@@ -2454,7 +2474,7 @@ function renderTime(){
     ?cap(new Date(tpCtx.k+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))+' · só neste dia (padrão: '+fm(e.t)+')'
     :'Horário padrão de '+secName(e.sec)+' · vale para todos os dias sem ajuste';
   $('tgrid').innerHTML=SLOTS.map(m=>`<button data-tm="${m}" class="${m===tpSel?'on':''}" aria-pressed="${m===tpSel}">${fm(m)}</button>`).join('');
-  $('tprev').textContent='Entrada às '+fm(tpSel)+' · saída às '+fm(end)+(end>=1440?' (dia seguinte)':'')+' · '+hm(end-tpSel-(x?120:60))+' de trabalho com '+(x?'2h':'1h')+' de intervalo.';
+  $('tprev').textContent='Entrada às '+fm(tpSel)+' · saída às '+fm(end)+(end>=1440?' (dia seguinte)':'')+' · '+hm(end-tpSel-intOf(cur))+' de trabalho com '+intLabel(cur)+'.';
   $('tpad').hidden=!(tpCtx.mode==='day'&&getSh(tpCtx.k,e.id));
   $('tpad').textContent='Voltar ao padrão ('+fm(e.t)+')';
 }
@@ -2473,7 +2493,7 @@ $('tsv').addEventListener('click',()=>{
   const e=S.emps.find(x=>x.id===tpCtx.id);if(!e){closeTime();return}
   if(tpCtx.mode==='day'){
     const cur=effSh(e,tpCtx.k),o=S.sh[tpCtx.k]=S.sh[tpCtx.k]||{};
-    if(tpSel!==cur.s){if(tpSel===e.t&&cur.x===0&&!fixedSh(e,tpCtx.k))delete o[e.id];else o[e.id]={s:tpSel,x:cur.x}}
+    if(tpSel!==cur.s){if(tpSel===e.t&&cur.x===0&&!cur.p&&!fixedSh(e,tpCtx.k))delete o[e.id];else{const nx={s:tpSel,x:cur.x};if(cur.p)nx.p=1;o[e.id]=nx}}
     if(!Object.keys(o).length)delete S.sh[tpCtx.k];
     closeTime();changed();if(blockCtx)renderBlockPop();
     toast('Entrada de '+e.name+' salva para '+fmtD(tpCtx.k)+': '+fm(tpSel)+'. '+conSummary());
