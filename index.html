@@ -1382,6 +1382,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('shp').hidden)
 const TK=[
   ['wk','Trabalha (cartões e contadores)','Escala','on-wk'],
   ['br2','Trabalha com 2h de intervalo','Escala','on-br2'],
+  ['extra','Trabalha com 1h de intervalo + 2h extra','Escala','on-extra'],
   ['of','Folga','Escala','on-of'],
   ['hg','Feriado','Escala','on-hg'],
   ['pf','Ponto facultativo','Escala','on-pf'],
@@ -1412,7 +1413,7 @@ function toHsl(c){
   return[h*60,d/(1-Math.abs(2*l-1))*100,l*100];
 }
 // faixa de luminosidade (mín., máx.) e saturação máxima de cada parte no modo escuro
-const DK={bg:[8,8,25],card:[12,12,22],line:[24,24,22],ink:[92,92,25],mut:[70,70,15],wk:[28,42,60],br2:[28,42,60],tab:[30,45,60],of:[40,52,70],hg:[20,22,45],pf:[18,20,60],today:[68,80,70],sel:[68,80,70],btn:[68,78,65],wa:[28,36,70]};
+const DK={bg:[8,8,25],card:[12,12,22],line:[24,24,22],ink:[92,92,25],mut:[70,70,15],wk:[28,42,60],br2:[28,42,60],extra:[28,42,60],tab:[30,45,60],of:[40,52,70],hg:[20,22,45],pf:[18,20,60],today:[68,80,70],sel:[68,80,70],btn:[68,78,65],wa:[28,36,70]};
 function darkTone(k,c){const [h,s,l]=toHsl(c),[a,b,m]=DK[k];return hx(h,Math.min(s,m),Math.max(a,Math.min(l,b)))}
 function applyTheme(t){
   const r=document.documentElement.style;
