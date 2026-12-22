@@ -1027,7 +1027,7 @@ const st=(e,k)=>{if(!inPeriod(k))return 'off';const o=S.ov[k]&&S.ov[k][e.id];ret
 const paidSun=(e,k)=>e.sex==='F'&&new Date(k+'T12:00:00').getDay()===0&&!!(getSh(k,e.id)&&getSh(k,e.id).p)&&st(e,k)==='work';
 const setStatus=t=>{$('st').textContent=t};
 const SLOTS=[];for(let m=480;m<=1080;m+=30)SLOTS.push(m); // 08h00 às 18h00, de 30 em 30 min
-const dur=x=>x===1?720:x===2?684:564,wk=x=>x===1?600:x===2?624:504;
+const dur=x=>x===1?720:x===2?660:564,wk=x=>x===1?600:x===2?600:504; // 1h intervalo + 2h extra = 10h de trabalho (limite legal)
 const fm=m=>{m%=1440;return pad(Math.floor(m/60))+':'+pad(m%60)};
 const hm=m=>Math.floor(m/60)+'h'+pad(m%60);
 const fmtD=k=>k.slice(8,10)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
