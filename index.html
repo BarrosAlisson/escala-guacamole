@@ -476,6 +476,7 @@ body.setor .tg .gen{border-left:1px solid var(--line);border-radius:999px 0 0 99
 
 /* ---------- baixar print (imagem/PDF) em modo de exibição ---------- */
 .dlgroup{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+body.ro .dlgroup{display:none}
 .dlbtn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-weight:700;color:var(--ink)}
 .dlbtn:hover{border-color:var(--btn);color:var(--btn)}
 .dlbtn svg{flex:none}
@@ -1190,7 +1191,7 @@ function switchSec(s){
 document.addEventListener('click',ev=>{
   if(ev.target.id==='pop'){closePop();return}
   const b=ev.target.closest('[data-act]');if(!b)return;
-  const a=b.dataset.act;if(lockM&&['prev','next','today','annual'].includes(a))return;if(readOnly&&!['day','prev','next','today','pclose','sec','annual','vmode','wchip','dlimg','dlpdf'].includes(a))return;if(a!=='del'&&pend){pend=null;renderTeam()}
+  const a=b.dataset.act;if(lockM&&['prev','next','today','annual'].includes(a))return;if(readOnly&&!['day','prev','next','today','pclose','sec','annual','vmode','wchip'].includes(a))return;if(a!=='del'&&pend){pend=null;renderTeam()}
   if(a==='prev'||a==='next'){view.y=2027;view.m=Math.max(0,Math.min(11,view.m+(a==='next'?1:-1)));renderCal()}
   else if(a==='today'){const k=clampKey(today);view={y:2027,m:k<='2026-12-31'?0:+k.slice(5,7)-1};sel={t:'day',k};render()}
   else if(a==='day'){sel={t:'day',k:b.dataset.k};renderCal();if(panelOpen)renderPanel();else openPop()}
