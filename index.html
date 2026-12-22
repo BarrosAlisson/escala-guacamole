@@ -492,10 +492,10 @@ document.documentElement.setAttribute('data-theme',m)})();
    Sem o #v=, só entra quem já fez login nesta aba/sessão do navegador. */
 window.__ADM_ACCOUNTS__={"ts":0,"list":[{"u":"GCNY","h":"2flmbru7im7"}]};window.__ADM_SES__='1hv7ooa3y34';
 try{
-  if(!location.hash.startsWith('#v=')&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
+  if(!location.hash.startsWith('#v=')&&location.hash!=='#equipe'&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
     document.documentElement.classList.add('locked');
 }catch(e){
-  if(!location.hash.startsWith('#v='))document.documentElement.classList.add('locked');
+  if(!location.hash.startsWith('#v=')&&location.hash!=='#equipe')document.documentElement.classList.add('locked');
 }
 </script>
 </head>
@@ -635,7 +635,10 @@ try{
 <div class="toast" id="toast" role="status"></div>
 <div class="pop" id="shp" hidden><div class="pc" role="dialog" aria-modal="true" aria-label="Compartilhar a escala">
   <div class="ph"><h2>Compartilhar a escala</h2><button class="x" id="shx" aria-label="Fechar">×</button></div>
-  <p class="hint">Este link abre só o mês que está na tela, na visão que você estiver usando (mês ou semana), para visualização, sem menu e sem edição. Quando você mudar a escala, gere e envie o link de novo.</p>
+  <p class="hint"><strong>Link curto da equipe (fixo):</strong> abre a escala publicada, só para visualização, sem login. Mande uma vez para a equipe; quando a escala for atualizada no site, o mesmo link mostra a versão nova.</p>
+  <textarea id="lkteam" readonly rows="2" aria-label="Link curto da equipe"></textarea>
+  <div class="pa2"><button class="ed" id="cpteam">Copiar link da equipe</button><a class="ed wa" id="wateam" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>
+  <p class="hint">Link do mês (alternativo): abre só o mês que está na tela, na visão que você estiver usando (mês ou semana), para visualização, sem menu e sem edição. Quando você mudar a escala direto neste navegador, gere e envie o link de novo.</p>
   <label class="sc">Incluir no link <select id="scope"><option value="all">Todos os setores</option><option value="one">Só o setor atual</option></select></label>
   <textarea id="lk" readonly rows="4" aria-label="Link da escala"></textarea>
   <div class="pa2"><button class="ed" id="cpb">Copiar link</button><a class="ed wa" id="wa" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>
@@ -1294,6 +1297,11 @@ function setLink(u,msg){
   $('wa').href='https://wa.me/?text='+encodeURIComponent('Escala '+(one?'do setor '+SECS.find(x=>x[0]===sector)[1]+' ':'')+'atualizada: '+u);
   $('cp').textContent=msg||'';
 }
+/* Escala publicada para o link curto da equipe (#equipe). null = equipe/escala padrão.
+   Ao publicar uma versão nova pelo chat, este retrato é atualizado junto com o site. */
+window.__PUBLISHED__=null;
+const teamLink=()=>location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#equipe';
+function fillTeamLink(){const u=teamLink();$('lkteam').value=u;$('wateam').href='https://wa.me/?text='+encodeURIComponent('Escala de trabalho do Guacamole: '+u)}
 async function openSh(full){
   if(genUndo){toast('Salve a escala gerada (ou volte à anterior) antes de compartilhar.');return}
   full=full===true; // cópia completa: só para backup do adm
@@ -1302,12 +1310,13 @@ async function openSh(full){
   const emps=one?X.emps.filter(e=>e.sec===sector):X.emps,ids=new Set(emps.map(e=>e.id));
   const cut=o=>{const r={};for(const k in o){if(!inPeriod(k)||(days&&!days.has(k)))continue;const v={};for(const id in o[k])if(ids.has(id))v[id]=o[k][id];if(Object.keys(v).length)r[k]=v}return r};
   const url=location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#v='+await enc(shrink({emps,ov:cut(X.ov),sh:cut(X.sh),c:sector,t:themes,m:full?undefined:ym,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000}));
-  $('shp').hidden=false;
+  fillTeamLink();$('shp').hidden=false;
   const what=full?'CÓPIA COMPLETA ('+PERIOD_LABEL+'). Guarde para você e não envie à equipe.':'Link de visualização pronto, só com '+monthName(ym)+(ym==='2027-01'?' (com 28 a 31/12/2026)':'')+'.';
   setLink(url,location.protocol==='file:'?'Atenção: o link só funciona depois que o site estiver publicado na internet.':what);
   if(full)$('wa').removeAttribute('href');
   else $('wa').href='https://wa.me/?text='+encodeURIComponent('Escala '+(one?'do setor '+secName(sector)+' ':'')+'de '+monthName(ym)+': '+url);
 }
+document.addEventListener('click',async ev=>{if(ev.target.id!=='cpteam')return;try{await navigator.clipboard.writeText($('lkteam').value);$('cp').textContent='Link da equipe copiado.'}catch(e){$('lkteam').select();$('cp').textContent=document.execCommand&&document.execCommand('copy')?'Link da equipe copiado.':'Selecione o texto e copie.'}});
 async function copyLk(){
   const t=$('lk');
   try{await navigator.clipboard.writeText(t.value);$('cp').textContent='Link copiado.'}
@@ -2681,7 +2690,12 @@ $('mout').addEventListener('click',()=>{
 if(document.documentElement.classList.contains('locked'))setLocked(true);
 
 (async()=>{
-  if(location.hash.startsWith('#v=')){
+  if(location.hash==='#equipe'){
+    readOnly=true;document.body.classList.add('ro');
+    try{const o=window.__PUBLISHED__?expand(window.__PUBLISHED__):null;S=o?norm(o,false):norm(DEF(),false);themes=normT(o&&o.t);pg='home';setStatus('Somente visualização. Escala publicada'+(o&&o.u?' em '+new Date(o.u).toLocaleDateString('pt-BR'):'')+'.')}
+    catch(e){S=norm(DEF(),false);pg='home';setStatus('Somente visualização.')}
+    applyView();render();
+  }else if(location.hash.startsWith('#v=')){
     readOnly=true;document.body.classList.add('ro');
     try{const o=await dec(location.hash.slice(3));S=norm(o,false);{const f=SECS.find(x=>S.emps.some(e=>e.sec===x[0]));sector=S.emps.some(e=>e.sec===o.c)?o.c:(f?f[0]:'salao')}themes=normT(o.t);if(o.w)viewMode='semana';if(/^20\d\d-(0[1-9]|1[0-2])$/.test(o.m)){lockM=clampMonthKey(o.m);view={y:2027,m:+lockM.slice(5,7)-1};sel={t:'day',k:monthDays(lockM)[0]};document.body.classList.add('locked-month')}{const n=SECS.filter(x=>S.emps.some(e=>e.sec===x[0]));pg=n.length===1?'setor':'home';if(n.length===1)sector=n[0][0]}setStatus('Somente visualização. Atualizada em '+new Date(o.u||Date.now()).toLocaleDateString('pt-BR')+'.')}
     catch(e){S={emps:[],ov:{},sh:{}};setStatus('Link inválido. Peça um novo link a quem montou a escala.')}
