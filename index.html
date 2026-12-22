@@ -493,10 +493,10 @@ document.documentElement.setAttribute('data-theme',m)})();
    Sem o #v=, só entra quem já fez login nesta aba/sessão do navegador. */
 window.__ADM_ACCOUNTS__={"ts":0,"list":[{"u":"GCNY","h":"2flmbru7im7"}]};window.__ADM_SES__='1hv7ooa3y34';
 try{
-  if(!location.hash.startsWith('#v=')&&location.hash!=='#equipe'&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
+  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe')&&sessionStorage.getItem('escala-adm')!==window.__ADM_SES__)
     document.documentElement.classList.add('locked');
 }catch(e){
-  if(!location.hash.startsWith('#v=')&&location.hash!=='#equipe')document.documentElement.classList.add('locked');
+  if(!location.hash.startsWith('#v=')&&!location.hash.startsWith('#equipe'))document.documentElement.classList.add('locked');
 }
 </script>
 </head>
@@ -637,6 +637,7 @@ try{
 <div class="pop" id="shp" hidden><div class="pc" role="dialog" aria-modal="true" aria-label="Compartilhar a escala">
   <div class="ph"><h2>Compartilhar a escala</h2><button class="x" id="shx" aria-label="Fechar">×</button></div>
   <p class="hint">Link curto e fixo da equipe: abre a escala publicada, só para visualização, sem login, sem menu e sem edição. Mande uma vez; quando a escala for atualizada no site, o mesmo link mostra a versão nova.</p>
+  <label class="sc">Incluir no link <select id="scope"><option value="all">Todos os setores</option><option value="one">Só o setor atual</option></select></label>
   <textarea id="lk" readonly rows="2" aria-label="Link curto da equipe"></textarea>
   <div class="pa2"><button class="ed" id="cpb">Copiar link</button><a class="ed wa" id="wa" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>
   <p class="none" id="cp" role="status"></p>
@@ -1296,21 +1297,22 @@ function setLink(u,msg){
 /* Escala publicada para o link curto da equipe (#equipe). null = equipe/escala padrão.
    Ao publicar uma versão nova pelo chat, este retrato é atualizado junto com o site. */
 window.__PUBLISHED__=null;
-const teamLink=()=>location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#equipe';
+const teamLink=sec=>location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#equipe'+(sec?'-'+sec:'');
 async function openSh(full){
   if(genUndo){toast('Salve a escala gerada (ou volte à anterior) antes de compartilhar.');return}
   full=full===true; // cópia completa: só para backup do adm
   const ym=view.y+'-'+pad(view.m+1),days=full?null:new Set(monthDays(ym));
-  const X=unsaved&&B?B:S,one=false;
+  const X=unsaved&&B?B:S,one=$('scope').value==='one';
   const emps=one?X.emps.filter(e=>e.sec===sector):X.emps,ids=new Set(emps.map(e=>e.id));
   const cut=o=>{const r={};for(const k in o){if(!inPeriod(k)||(days&&!days.has(k)))continue;const v={};for(const id in o[k])if(ids.has(id))v[id]=o[k][id];if(Object.keys(v).length)r[k]=v}return r};
-  const url=full?location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#v='+await enc(shrink({emps,ov:cut(X.ov),sh:cut(X.sh),c:sector,t:themes,m:undefined,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000})):teamLink();
+  const url=full?location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#v='+await enc(shrink({emps,ov:cut(X.ov),sh:cut(X.sh),c:sector,t:themes,m:undefined,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000})):teamLink(one?sector:null);
   $('shp').hidden=false;
   const what=full?'CÓPIA COMPLETA ('+PERIOD_LABEL+'). Guarde para você e não envie à equipe.':'Link curto da equipe pronto para copiar ou enviar no WhatsApp.';
   setLink(url,location.protocol==='file:'?'Atenção: o link só funciona depois que o site estiver publicado na internet.':what);
   if(full)$('wa').removeAttribute('href');
-  else $('wa').href='https://wa.me/?text='+encodeURIComponent('Escala de trabalho do Guacamole: '+url);
+  else $('wa').href='https://wa.me/?text='+encodeURIComponent('Escala de trabalho do Guacamole'+(one?' — setor '+secName(sector):'')+': '+url);
 }
+$('scope').addEventListener('change',()=>openSh());
 async function copyLk(){
   const t=$('lk');
   try{await navigator.clipboard.writeText(t.value);$('cp').textContent='Link copiado.'}
@@ -2683,9 +2685,10 @@ $('mout').addEventListener('click',()=>{
 if(document.documentElement.classList.contains('locked'))setLocked(true);
 
 (async()=>{
-  if(location.hash==='#equipe'){
+  if(location.hash.startsWith('#equipe')){
+    const teamSec=SECS.some(x=>x[0]===location.hash.slice(8))?location.hash.slice(8):null;
     readOnly=true;document.body.classList.add('ro');
-    try{const o=window.__PUBLISHED__?expand(window.__PUBLISHED__):null;S=o?norm(o,false):norm(DEF(),false);themes=normT(o&&o.t);pg='home';setStatus('Somente visualização. Escala publicada'+(o&&o.u?' em '+new Date(o.u).toLocaleDateString('pt-BR'):'')+'.')}
+    try{const o=window.__PUBLISHED__?expand(window.__PUBLISHED__):null;S=o?norm(o,false):norm(DEF(),false);if(teamSec){S.emps=S.emps.filter(e=>e.sec===teamSec);sector=teamSec}themes=normT(o&&o.t);pg=teamSec?'setor':'home';setStatus('Somente visualização. Escala publicada'+(o&&o.u?' em '+new Date(o.u).toLocaleDateString('pt-BR'):'')+'.')}
     catch(e){S=norm(DEF(),false);pg='home';setStatus('Somente visualização.')}
     applyView();render();
   }else if(location.hash.startsWith('#v=')){
