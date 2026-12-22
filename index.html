@@ -1322,6 +1322,15 @@ function shrink(o){
   return r;
 }
 function expand(o){
+  if(o&&o.v===4){ // período compacto: 1 letra por dia/pessoa
+    const base=DEF().emps;
+    const emps=o.e?o.e.map(x=>typeof x==='number'?base[x]:{id:x[0],name:x[1],sec:x[2],sex:x[3],t:x[4],off:x[5]}):base;
+    const days=o.p?[0,1,2,3,4,5,6].map(i=>addD(o.p,i)):monthDays(o.m);
+    const ov={},sh={};
+    emps.forEach((e,j)=>{const str=(o.d&&o.d[j])||'';days.forEach((k,i)=>{const ch=str[i];if(ch==='W'||ch==='O')(ov[k]=ov[k]||{})[e.id]=ch==='W'?'work':'off'})});
+    if(o.h)for(const k in o.h)for(const j in o.h[k]){const e=emps[+j];if(e)(sh[k]=sh[k]||{})[e.id]=o.h[k][j]}
+    return{v:2,emps,ov,sh,c:o.c||'salao',t:o.t,m:o.m,u:o.u,w:o.w,p:o.p};
+  }
   if(!o||o.v!==3)return o; // links antigos continuam abrindo
   const base=DEF().emps;
   const emps=o.e?o.e.map(x=>typeof x==='number'?base[x]:{id:x[0],name:x[1],sec:x[2],sex:x[3],t:x[4],off:x[5]}):base;
@@ -1355,9 +1364,22 @@ async function openSh(full){
   const emps=one?X.emps.filter(e=>e.sec===sector):X.emps,ids=new Set(emps.map(e=>e.id));
   const cut=(o,isSh)=>{const r={};for(const k in o){if(!inPeriod(k)||(days&&!days.has(k)))continue;const v={};for(const id in o[k])if(ids.has(id)){const val=o[k][id];v[id]=isSh&&val&&val.p?{s:val.s,x:val.x}:val}if(Object.keys(v).length)r[k]=v}return r};
   const base=location.href.split('#')[0].replace(/\/index\.html$/,'/');
-  const url=base+'#v='+await enc(shrink({emps,ov:cut(X.ov),sh:cut(X.sh,true),c:sector,t:themes,
-    m:per==='mes'?ym:undefined,p:per==='semana'?week:undefined,w:per==='semana'?1:(viewMode==='semana'?1:undefined),
-    u:Math.floor(Date.now()/60000)*60000}));
+  let payload;
+  if(full)payload=shrink({emps,ov:cut(X.ov),sh:cut(X.sh,true),c:sector,t:themes,w:viewMode==='semana'?1:undefined,u:Math.floor(Date.now()/60000)*60000});
+  else{ // compacto: estado de cada pessoa/dia em 1 letra + só horários diferentes do padrão
+    const dayList=[...days].sort(),baseEmps=DEF().emps.map(empRow);
+    const list=emps.map(e=>{const i=baseEmps.indexOf(empRow(e));return i<0?JSON.parse(empRow(e)):i});
+    const d={},h={};
+    emps.forEach((e,j)=>{
+      d[j]=dayList.map(k=>{const o=X.ov[k]&&X.ov[k][e.id];const cur=o||(((FIXED[k]&&inTeam(e))||FIRST_AUTO.includes(k))?defSt(e,k):'blank');return cur==='work'?'W':cur==='off'?'O':'-'}).join('');
+      dayList.forEach(k=>{const sh=X.sh[k]&&X.sh[k][e.id];if(sh)h[k]=Object.assign(h[k]||{},{[j]:sh.p?{s:sh.s,x:sh.x}:sh})});
+    });
+    payload={v:4,c:sector,t:Object.keys(themes||{}).length?themes:undefined,
+      m:per==='mes'?ym:undefined,p:per==='semana'?week:undefined,w:per==='semana'?1:(viewMode==='semana'?1:undefined),
+      u:Math.floor(Date.now()/60000)*60000,d,h:Object.keys(h).length?h:undefined};
+    if(list.length!==baseEmps.length||list.some((x,i)=>x!==i))payload.e=list;
+  }
+  const url=base+'#v='+await enc(payload);
   $('shp').hidden=false;
   const perLabel=per==='semana'?'semana de '+fmtD(week)+' a '+fmtD(wEnd):cap(MONTHS[view.m])+' de '+view.y;
   const what=full?'CÓPIA COMPLETA ('+PERIOD_LABEL+'). Guarde para você e não envie à equipe.':'Link só da '+perLabel+', pronto para copiar ou enviar no WhatsApp.';
