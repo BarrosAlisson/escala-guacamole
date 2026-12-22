@@ -1352,6 +1352,8 @@ function setLink(u,msg){
 /* Escala publicada para o link curto da equipe (#equipe). null = equipe/escala padrão.
    Ao publicar uma versão nova pelo chat, este retrato é atualizado junto com o site. */
 window.__PUBLISHED__=null;
+/* Reservas do dia (painel Marcas de Experiência), atualizado todo dia às 9h junto do briefing. Só adm vê o quadrado. */
+window.__RESERVAS__={"date":"2026-12-22","total":3,"people":47,"lunch":[0,0],"dinner":[3,47],"updated":"22/12 às 19:10"};
 const teamLink=sec=>location.href.split('#')[0].replace(/\/index\.html$/,'/')+'#equipe'+(sec?'-'+sec:'');
 async function openSh(full){
   if(genUndo){toast('Salve a escala gerada (ou volte à anterior) antes de compartilhar.');return}
@@ -1544,6 +1546,10 @@ function renderHome(){
   if(todayOpen()){
     const lbl=actual===k?'Trabalhando hoje':actual<PERIOD_START?'Início da escala':'Fim da escala';
     blocks.push(`<button class="blk hot" data-go="hoje"><small>${lbl}</small><strong>${n}</strong><small>${n===1?'colaborador':'colaboradores'}${actual===k?'':' · '+fmtD(k)}</small></button>`);
+  }
+  if(!readOnly){const R=window.__RESERVAS__;
+    if(R&&R.date===actual)blocks.push(`<div class="blk" role="status" aria-label="Reservas de hoje"><b>Reservas de hoje</b><span class="ct"><span class="work">${R.total} reserva(s) · ${R.people} pessoas</span><span>Dia: ${R.lunch[0]} reserva(s) · ${R.lunch[1]} pessoas</span><span>Noite: ${R.dinner[0]} reserva(s) · ${R.dinner[1]} pessoas</span></span><small>Atualizado ${esc(R.updated||'')}</small></div>`);
+    else blocks.push('<div class="blk" role="status"><b>Reservas de hoje</b><small>Atualiza todo dia às 9h com o painel de reservas.</small></div>');
   }
   blocks.push('<button class="blk gen" data-go="geral"><b>Geral</b><small>Todos os setores, com abas · '+(lockM?monthName(lockM):PERIOD_LABEL)+'</small></button>');
   $('home').innerHTML='<div class="bg">'+blocks.join('')+'</div>';
