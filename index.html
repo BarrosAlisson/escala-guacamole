@@ -462,6 +462,7 @@ body.setor .tg .gen{border-left:1px solid var(--line);border-radius:999px 0 0 99
 .wblk.work.br2,.sh.br2{background:var(--br2);color:var(--on-br2)}
 .wblk.work.extra,.sh.extra{background:var(--extra);color:var(--on-extra)}
 .wblk.work.paid,.sh.paid{background:var(--paid);color:var(--on-paid)}
+.wblk.blank{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut)}
 .legend i.extra{background:var(--extra)}.legend i.paid{background:var(--paid)}
 body.ro .paidleg{display:none}
 .bseg button.extrab[aria-pressed="true"]{background:var(--extra);color:var(--on-extra)}
@@ -765,7 +766,7 @@ function ensureWeek(){
 }
 function setOvId(e,k,next){
   const o=S.ov[k]=S.ov[k]||{};
-  if(next===defSt(e,k))delete o[e.id];else o[e.id]=next;
+  o[e.id]=next; // explícito: dia preenchido pelo adm
   if(!Object.keys(o).length)delete S.ov[k];
 }
 function setShId(e,k,val){
@@ -807,6 +808,7 @@ function renderWeek(){
     if(!inPeriod(k))return '<div class="wblk out" aria-hidden="true">—</div>';
     const adj=!!((S.ov[k]&&S.ov[k][e.id])||getSh(k,e.id));
     const dot=adj?'<i class="adj" title="Ajustado manualmente"></i>':'';
+    if(st(e,k)==='blank')return readOnly?'<div class="wblk blank">—</div>':`<button class="wblk blank" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, ${WD[i]} ${fmtD(k)}: sem escala. Toque para preencher">—</button>`;
     if(st(e,k)==='off'){
       const inner=`<b>Folga</b>${dot}`;
       return readOnly?`<div class="wblk off">${inner}</div>`
@@ -828,6 +830,7 @@ function renderSundays(){
     const offs=suns.filter(k=>st(e,k)==='off').length,pagos=suns.filter(k=>paidSun(e,k)).length,alvo=e.sex==='F'?2:1,ok=offs+pagos>=alvo;
     return `<div class="wname"><b>${esc(e.name)}</b><small>${e.sex==='F'?'♀':'♂'} ${offs} folga(s)${pagos?' + '+pagos+' pago em hora':''} de ${alvo} domingo(s) ${ok?'✓':'⚠'}</small></div>`+suns.map(k=>{
       const adj=!!((S.ov[k]&&S.ov[k][e.id])||getSh(k,e.id)),dot=adj?'<i class="adj" title="Ajustado manualmente"></i>':'';
+      if(st(e,k)==='blank')return `<button class="wblk blank" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: sem escala. Toque para preencher">—</button>`;
       if(st(e,k)==='off')return `<button class="wblk off" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: folga. Toque para editar"><b>Folga</b>${dot}</button>`;
       const sh=effSh(e,k),end=endOf(sh);
       return `<button class="wblk work${shiftCls(e,k,sh)}" data-act="blk" data-id="${esc(e.id)}" data-k="${k}" aria-label="${esc(e.name)}, domingo ${fmtD(k)}: trabalha das ${fm(sh.s)} às ${fm(end)}${paidSun(e,k)?', 2º domingo pago em hora':''}. Toque para editar"><b>${fm(sh.s)}</b><small>às ${fm(end)}${end>=1440?'*':''}</small>${paidSun(e,k)?'<small>2º domingo pago em hora</small>':''}${dot}</button>`;
@@ -1025,7 +1028,7 @@ const shiftCls=(e,k,sh)=>!readOnly&&paidSun(e,k)?' paid':sh.x===1?' br2':sh.x===
 const workOf=s=>endOf(s)-s.s-intOf(s);
 const autoOff=(e,k)=>{if(!inPeriod(k))return false;const set=genOff()[e.id];return!!(set&&set.has(k))};
 const defSt=(e,k)=>!inPeriod(k)?'off':FIXED[k]&&inTeam(e)?(FIXED[k][e.name]?'work':'off'):(autoOff(e,k)?'off':'work');
-const st=(e,k)=>{if(!inPeriod(k))return 'off';const o=S.ov[k]&&S.ov[k][e.id];return o||defSt(e,k)};
+const st=(e,k)=>{if(!inPeriod(k))return 'off';const o=S.ov[k]&&S.ov[k][e.id];if(o)return o;if((FIXED[k]&&inTeam(e))||FIRST_AUTO.includes(k))return defSt(e,k);return 'blank'}; // semanas não preenchidas ficam em branco p/ adm fazer manual
 const paidSun=(e,k)=>e.sex==='F'&&new Date(k+'T12:00:00').getDay()===0&&!!(getSh(k,e.id)&&getSh(k,e.id).p)&&st(e,k)==='work';
 const setStatus=t=>{$('st').textContent=t};
 const SLOTS=[];for(let m=480;m<=1080;m+=30)SLOTS.push(m); // 08h00 às 18h00, de 30 em 30 min
@@ -1115,7 +1118,7 @@ function renderPanel(){
   }
   const [y,m,d]=sel.k.split('-').map(Number),dt=new Date(y,m-1,d),wd=dt.getDay(),hi=holInfo(sel.k);
   const title=cap(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
-  const W=E().filter(e=>st(e,sel.k)==='work'),F=E().filter(e=>st(e,sel.k)==='off');
+  const W=E().filter(e=>st(e,sel.k)==='work'),F=E().filter(e=>st(e,sel.k)==='off'),BL=E().filter(e=>st(e,sel.k)==='blank');
   const adjusted=e=>!!((S.ov[sel.k]&&S.ov[sel.k][e.id])||getSh(sel.k,e.id));
   const list=a=>a.length?a.map(e=>`<button class="p" data-act="mv" data-id="${esc(e.id)}">${esc(e.name)}${adjusted(e)?'<small>ajustado</small>':''}${wd===0?'<small>domingo</small>':''}</button>`).join(''):'<p class="none">Ninguém</p>';
   const cards=a=>a.length?a.map(e=>{
@@ -1134,6 +1137,7 @@ function renderPanel(){
     +(hi?`<p class="hl${hi.cat==='facultativo'?' fac':''}">${CATL[hi.cat]}: ${esc(hi.name)}</p>`:'')
     +`<p class="hint">Toque no horário para alterar a entrada (08h00 às 18h00, de 30 em 30 minutos). “Folga” tira a pessoa só neste dia; tocar em um nome em folga a coloca de volta.${wd===0?' Domingo de folga conta como um dos dois descansos da semana.':''}</p>`
     +`<div class="cols"><div class="col w"><h3>Trabalham (${W.length})</h3>${cards(W)}</div><div class="col f"><h3>Folga (${F.length})</h3>${list(F)}</div></div>`
+    +(BL.length?`<div class="col f"><h3>Sem escala (${BL.length}) — toque para escalar</h3>${list(BL)}</div>`:'')
     +(hasAdj?'<button class="link" data-act="reset">Voltar ao padrão deste dia</button>':'')
     +`<div class="pf"><span class="us${unsaved?' on':''}" role="status">${unsaved?'Alterações não salvas':'Nenhuma alteração'}</span><button class="cn" data-act="cancel">Cancelar</button><button class="ed" data-act="save">Salvar</button></div>`;
 }
@@ -1615,12 +1619,12 @@ function audit(year,month){
     // semanas seg–dom que cruzam o período
     let mon=new Date(start);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
     while(mon<=end){
-      const days=[];let work=0,mins=0,off=0,sunOff=false,wdOff=0,inDays=0;
+      const days=[];let work=0,mins=0,off=0,blank=0,sunOff=false,wdOff=0,inDays=0;
       for(let i=0;i<7;i++){
         const dt=new Date(mon);dt.setDate(dt.getDate()+i);const k=kd(dt);days.push(k);
         if(!inPeriod(k))continue; // 01 e 02/01/2028 não entram na conta
         inDays++;
-        if(st(e,k)==='work'){work++;mins+=workOf(effSh(e,k))}else{off++;if(i===6)sunOff=true;if(i<4)wdOff++}
+        if(st(e,k)==='work'){work++;mins+=workOf(effSh(e,k))}else if(st(e,k)==='blank'){blank++}else{off++;if(i===6)sunOff=true;if(i<4)wdOff++}
       }
       const partial=inDays<7;
       const label='Semana de '+fmtD(days[0])+' a '+fmtD(days[6]>PERIOD_END?PERIOD_END:days[6]);
@@ -1628,7 +1632,7 @@ function audit(year,month){
         'Escala 5x2 descumprida: mais de 5 dias de trabalho na semana'+(sunOff?'':', sem domingo de descanso')+'.',
         'CLT, art. 67 (descanso semanal) e regra da escala 5x2 configurada.',
         'Conceder '+(work-5)+' folga(s) compensatória(s) na semana, preferencialmente entre segunda e quinta'+(sunOff?'.':' ou no domingo.'),days[6]);
-      if(work<5&&!partial)add('oper',e,label,days[0],work+' dias trabalhados e '+off+' folgas',
+      if(work<5&&!partial&&!blank)add('oper',e,label,days[0],work+' dias trabalhados e '+off+' folgas',
         sunOff&&off>2?'Domingo de folga não contabilizado como um dos dois descansos: foram '+wdOff+' folga(s) de segunda a quinta mais o domingo.'
           :'Folgas acima do padrão 5x2 na semana (jornada de '+hm(mins)+', abaixo das 42h).',
         'Regra da escala 5x2 de 42 horas configurada.',
@@ -1692,10 +1696,10 @@ function audit(year,month){
     // domingos do mês
     const months=month==null?[0,1,2,3,4,5,6,7,8,9,10,11]:[month];
     months.forEach(m=>{
-      let suns=0;const n=new Date(year,m+1,0).getDate();
-      for(let d=1;d<=n;d++){const dt=new Date(year,m,d);if(dt.getDay()===0&&(st(e,kd(dt))==='off'||paidSun(e,kd(dt))))suns++}
+      let suns=0,blankSun=false;const n=new Date(year,m+1,0).getDate();
+      for(let d=1;d<=n;d++){const dt=new Date(year,m,d);if(dt.getDay()===0){if(st(e,kd(dt))==='blank')blankSun=true;if(st(e,kd(dt))==='off'||paidSun(e,kd(dt)))suns++}}
       const need=e.sex==='F'?2:1;
-      if(suns<need)add('legal',e,cap(MONTHS[m])+' de '+year,year+'-'+pad(m+1)+'-01',
+      if(suns<need&&!blankSun)add('legal',e,cap(MONTHS[m])+' de '+year,year+'-'+pad(m+1)+'-01',
         suns+' domingo(s) de folga no mês',
         (e.sex==='F'?'Colaboradora sem os dois domingos do mês (folga ou 2º domingo pago em hora).':'Colaborador sem domingo de folga no mês.'),
         e.sex==='F'?'CLT, art. 386 (descanso dominical quinzenal das mulheres).':'Lei nº 605/1949, art. 1º, e CLT, art. 67.',
@@ -1707,7 +1711,7 @@ function audit(year,month){
     const mem=S.emps.filter(e=>e.sec===sec);if(!mem.length)return;
     const early=mem.filter(e=>e.t<=720);
     for(let dt=new Date(start);dt<=end;dt.setDate(dt.getDate()+1)){
-      const k=kd(dt),working=mem.filter(e=>st(e,k)==='work');
+      const k=kd(dt),working=mem.filter(e=>st(e,k)==='work');if(mem.every(e=>st(e,k)==='blank'))continue;
       const fake={name:label,sec};
       if(!working.length)add('oper',fake,fmtD(k),k,'Ninguém trabalhando no setor',
         'Setor sem cobertura neste dia.','Regra operacional de cobertura mínima do setor.',
@@ -1904,7 +1908,7 @@ function generate(sec){
     if(!p.edit[i])return;
     const id=p.e.id,next=p.w[i]?'work':'off';
     if(S.ov[k])delete S.ov[k][id];
-    if(next!==defSt(p.e,k))(S.ov[k]=S.ov[k]||{})[id]=next;
+    (S.ov[k]=S.ov[k]||{})[id]=next;
     if(S.sh[k]){delete S.sh[k][id];if(!Object.keys(S.sh[k]).length)delete S.sh[k]}
     if(S.ov[k]&&!Object.keys(S.ov[k]).length)delete S.ov[k];
   }));
@@ -2319,6 +2323,11 @@ function buildPrintSheet(){
       const px=xs[i],mid=px+cellW/2;
       if(col.out){
         x.save();x.globalAlpha=.5;cell(px,py,cellW,rowH,c.card,c.line,[6,5]);x.restore();
+        x.fillStyle=c.mut;x.font=pFont(500,20);x.fillText('—',mid,py+rowH/2);
+        return;
+      }
+      if(st(e,col.k)==='blank'){
+        cell(px,py,cellW,rowH,c.card,c.line);
         x.fillStyle=c.mut;x.font=pFont(500,20);x.fillText('—',mid,py+rowH/2);
         return;
       }
