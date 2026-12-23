@@ -554,7 +554,7 @@ try{
       <div id="week" hidden></div>
       <div id="sundays" hidden></div>
       <p class="none" id="em" hidden></p>
-      <div class="legend"><span><i class="work"></i>Trabalha</span><span><i class="br2"></i>2h de intervalo</span><span><i class="extra"></i>1h de intervalo + 2h extra</span><span class="paidleg"><i class="paid"></i>2º domingo pago em hora (só adm)</span><span><i class="off"></i>Folga</span><span><i class="hg"></i>Feriado</span><span><i class="pfx"></i>Ponto facultativo</span><span id="st"></span></div>
+      <div class="legend"><span><i class="work"></i>Trabalha</span><span><i class="br2"></i>2h de intervalo</span><span class="paidleg"><i class="paid"></i>2º domingo pago em hora (só adm)</span><span><i class="off"></i>Folga</span><span><i class="hg"></i>Feriado</span><span><i class="pfx"></i>Ponto facultativo</span><span id="st"></span></div>
     </section>
     <aside class="panel" id="panel"></aside>
   </div>
@@ -1128,7 +1128,7 @@ function renderPanel(){
     if(gapWarn(e,sel.k))wn+='<div class="wn">Menos de 11h de descanso entre dois dias de trabalho.</div>';
     return `<div class="sh${shiftCls(e,sel.k,s)}"><div class="r1"><span>${esc(e.name)}${adjusted(e)?'<small>ajustado</small>':''}</span><button class="mini" data-act="mv" data-id="${id}">Folga</button></div>`
       +`<div class="r2"><button class="tmbtn" data-act="time" data-id="${id}" aria-label="Alterar horário de entrada de ${esc(e.name)}">${fm(s.s)}<i>›</i></button><span class="padb">${raw||fixedSh(e,sel.k)?'horário deste dia':'horário padrão'}</span>`
-      +`<span class="seg"><button data-act="tp" data-t="0" data-id="${id}" aria-pressed="${s.x===0}">1h de intervalo</button><button data-act="tp" data-t="1" data-id="${id}" aria-pressed="${s.x===1}">2h de intervalo</button><button data-act="tp" data-t="2" data-id="${id}" aria-pressed="${s.x===2}">1h + 2h extra</button></span></div>`
+      +`<span class="seg"><button data-act="tp" data-t="0" data-id="${id}" aria-pressed="${s.x===0}">1h de intervalo</button><button data-act="tp" data-t="1" data-id="${id}" aria-pressed="${s.x===1}">2h de intervalo</button></span></div>`
       +`<div class="r3">${fm(s.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(s))} de trabalho, ${intLabel(s)}${paidSun(e,sel.k)?' · 2º domingo pago em hora':''}</div>`
       +`<div class="w2">${w.partial?'Semana até 31/12':'Semana'}: ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}${ex>0?' · '+hm(ex)+' de hora extra (limite 10h/semana)':''}</div>${wn}</div>`;
   }).join(''):'<p class="none">Ninguém</p>';
@@ -1405,7 +1405,6 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('shp').hidden)
 const TK=[
   ['wk','Trabalha (cartões e contadores)','Escala','on-wk'],
   ['br2','Trabalha com 2h de intervalo','Escala','on-br2'],
-  ['extra','Trabalha com 1h de intervalo + 2h extra','Escala','on-extra'],
   ['of','Folga','Escala','on-of'],
   ['hg','Feriado','Escala','on-hg'],
   ['pf','Ponto facultativo','Escala','on-pf'],
@@ -2161,8 +2160,7 @@ function renderBlockPop(){
       <span class="padb" style="color:var(--mut)">${getSh(k,e.id)||fixedSh(e,k)?'horário deste dia':firstWeekSh(e,k)?'saída ajustada para fechar 42h na primeira semana':'horário padrão'}</span></div>
       <div class="bseg" role="group" aria-label="Intervalo">
       <button data-bact="tp" data-t="0" aria-pressed="${sh.x===0}">1h de intervalo</button>
-      <button data-bact="tp" data-t="1" class="br2b" aria-pressed="${sh.x===1}">2h de intervalo</button>
-      <button data-bact="tp" data-t="2" class="extrab" aria-pressed="${sh.x===2}">1h + 2h extra</button></div>
+      <button data-bact="tp" data-t="1" class="br2b" aria-pressed="${sh.x===1}">2h de intervalo</button></div>
       ${e.sex==='F'&&dt.getDay()===0?`<div class="bseg" role="group" aria-label="Segundo domingo pago em hora"><button data-bact="paid" class="paidb" aria-pressed="${paidSun(e,k)}">2º domingo pago em hora (trabalha) — rosa claro, só adm</button></div>`:''}
       <p class="tprev${paidSun(e,k)?' paidprev':sh.x===1?' br2prev':sh.x===2?' extraprev':''}">${fm(sh.s)} às ${fm(end)}${end>=1440?' (dia seguinte)':''} · ${hm(workOf(sh))} de trabalho · ${intLabel(sh)}${paidSun(e,k)?' · 2º domingo pago em hora':''} · ${w.partial?'semana até 31/12':'semana'} com ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}.</p>`;
     if(w.days>5)h+=`<p class="wn" style="padding:6px 10px;border-radius:8px;background:var(--ye);color:#1c1220;font-weight:700">${w.days} dias na semana: a escala 5x2 permite 5.</p>`;
