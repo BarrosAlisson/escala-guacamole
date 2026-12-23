@@ -1021,11 +1021,11 @@ function firstWeekSh(e,k){
   if(mins===504||mins<240||mins>600)return null; // 504 = dia padrão, sem ajuste
   return{s:e.t,x:0,e:e.t+mins+60};
 }
-const endOf=s=>s.e||s.s+dur(s.x);
+const endOf=s=>{if(s.e)return s.e;const W=wk(s.x),before=Math.max(0,1320-s.s-intOf(s));if(before>=W)return s.s+dur(s.x);return Math.floor(1320+(W-before)*52.5/60)}; // hora noturna reduzida (52min30): saída mais cedo p/ fechar a jornada
 const intOf=s=>s.x===1?120:60;
 const intLabel=s=>s.x===1?'2h de intervalo':s.x===2?'1h de intervalo + 2h extra':'1h de intervalo';
 const shiftCls=(e,k,sh)=>!readOnly&&paidSun(e,k)?' paid':sh.x===1?' br2':sh.x===2?' extra':'';
-const workOf=s=>endOf(s)-s.s-intOf(s);
+const workOf=s=>{const end=endOf(s),clock=end-s.s-intOf(s),night=Math.max(0,Math.min(end,1740)-1320);return Math.round(clock+night/7)}; // jornada convertida: hora noturna vale 52min30
 const autoOff=(e,k)=>{if(!inPeriod(k))return false;const set=genOff()[e.id];return!!(set&&set.has(k))};
 const defSt=(e,k)=>!inPeriod(k)?'off':FIXED[k]&&inTeam(e)?(FIXED[k][e.name]?'work':'off'):(autoOff(e,k)?'off':'work');
 const st=(e,k)=>{if(!inPeriod(k))return 'off';const o=S.ov[k]&&S.ov[k][e.id];if(o)return o;if((FIXED[k]&&inTeam(e))||FIRST_AUTO.includes(k))return defSt(e,k);return 'blank'}; // semanas não preenchidas ficam em branco p/ adm fazer manual
@@ -2509,7 +2509,7 @@ function openTime(ctx){
 }
 function renderTime(){
   const e=S.emps.find(x=>x.id===tpCtx.id);if(!e)return;
-  const cur=tpCtx.mode==='day'?effSh(e,tpCtx.k):{s:e.t,x:0},x=cur.x,end=cur.e&&tpSel===cur.s?cur.e:tpSel+dur(x);
+  const cur=tpCtx.mode==='day'?effSh(e,tpCtx.k):{s:e.t,x:0},x=cur.x,end=cur.e&&tpSel===cur.s?cur.e:endOf({s:tpSel,x});
   $('ttt').textContent='Horário de entrada — '+e.name;
   $('tsub').textContent=tpCtx.mode==='day'
     ?cap(new Date(tpCtx.k+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))+' · só neste dia (padrão: '+fm(e.t)+')'
