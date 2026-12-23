@@ -998,7 +998,7 @@ function genOff(){
 }
 /* Escala definida pelo adm para dias específicos: [entrada, saída, 1 = 2h de intervalo | 0 = 1h].
    Quem é da equipe padrão e não está na lista do dia fica de folga. */
-const FIXED={"2026-12-28":{"Letícia":[600,1344,1],"Cleó":[900,1464,0],"Ruth":[660,1404,1],"Vinícius":[900,1464,0],"Gabi":[900,1464,0],"Andresa":[480,1044,0],"Priscilla":[600,1164,0],"Theo":[900,1464,0],"Danilo":[900,1464,0],"Tatiana":[480,1044,0],"Federico":[600,1164,0]},"2026-12-29":{"Matheus":[600,1344,1],"Cleó":[900,1464,0],"Bia":[900,1464,0],"Ruth":[900,1464,0],"Hugo":[660,1404,1],"Vinícius":[900,1464,0],"Gabi":[900,1464,0],"Priscilla":[480,1044,0],"Theo":[600,1344,1],"Danilo":[900,1464,0],"Deyvid":[900,1464,0],"Roger":[900,1464,0],"Tatiana":[480,1044,0],"Patrícia":[900,1464,0]},"2026-12-30":{"Matheus":[600,1344,1],"Bia":[900,1464,0],"Jade":[900,1464,0],"Hugo":[660,1404,1],"Kauã":[900,1464,0],"Lucas":[900,1464,0],"Andresa":[480,1044,0],"Mateus":[570,1070,0],"Tay":[900,1464,0],"Deyvid":[900,1464,0],"Roger":[900,1464,0],"Federico":[900,1464,0]},"2026-12-31":{"Matheus":[600,1164,0],"Letícia":[600,1164,0],"Jade":[600,1164,0],"Hugo":[600,1164,0],"Kauã":[600,1164,0],"Lucas":[600,1164,0],"Mateus":[570,1070,0],"Tay":[990,1490,0],"Roger":[990,1490,0],"Patrícia":[600,1164,0]}};
+const FIXED={"2026-12-28":{"Letícia":[600,1341,1],"Cleó":[900,1446,0],"Ruth":[660,1393,1],"Vinícius":[900,1446,0],"Gabi":[900,1446,0],"Andresa":[480,1044,0],"Priscilla":[600,1164,0],"Theo":[900,1446,0],"Danilo":[900,1446,0],"Tatiana":[480,1044,0],"Federico":[600,1164,0]},"2026-12-29":{"Matheus":[600,1341,1],"Cleó":[900,1446,0],"Bia":[900,1446,0],"Ruth":[900,1446,0],"Hugo":[660,1393,1],"Vinícius":[900,1446,0],"Gabi":[900,1446,0],"Priscilla":[480,1044,0],"Theo":[600,1341,1],"Danilo":[900,1446,0],"Deyvid":[900,1446,0],"Roger":[900,1446,0],"Tatiana":[480,1044,0],"Patrícia":[900,1446,0]},"2026-12-30":{"Matheus":[600,1341,1],"Bia":[900,1446,0],"Jade":[900,1446,0],"Hugo":[660,1393,1],"Kauã":[900,1446,0],"Lucas":[900,1446,0],"Andresa":[480,1044,0],"Mateus":[570,1070,0],"Tay":[900,1446,0],"Deyvid":[900,1446,0],"Roger":[900,1446,0],"Federico":[900,1446,0]},"2026-12-31":{"Matheus":[600,1164,0],"Letícia":[600,1164,0],"Jade":[600,1164,0],"Hugo":[600,1164,0],"Kauã":[600,1164,0],"Lucas":[600,1164,0],"Mateus":[570,1070,0],"Tay":[990,1468,0],"Roger":[990,1468,0],"Patrícia":[600,1164,0]}};
 const inTeam=e=>TEAM.some(x=>x[0]===e.sec&&x[1]===e.name);
 function fixedSh(e,k){const f=FIXED[k]&&inTeam(e)&&FIXED[k][e.name];return f?{s:f[0],e:f[1],x:f[2]}:null}
 /* Primeira semana (28/12/2026 a 03/01/2027) fechando em 42h: os dias
@@ -1014,12 +1014,12 @@ function firstWeekSh(e,k){
   const fwDays=['2026-12-28','2026-12-29','2026-12-30','2026-12-31'].filter(d=>FIXED[d][e.name]);
   if(fwDays.length!==2&&fwDays.length!==3)return null;
   if(fwDays.length===3&&i===2)return null; // domingo de folga
-  const fixedMins=fwDays.reduce((t,d)=>{const f=FIXED[d][e.name];return t+f[1]-f[0]-(f[2]?120:60)},0);
+  const fixedMins=fwDays.reduce((t,d)=>{const f=FIXED[d][e.name],clock=f[1]-f[0]-(f[2]?120:60),night=Math.max(0,Math.min(f[1],1740)-1320);return t+Math.round(clock+night/7)},0); // jornada convertida c/ hora noturna
   const n=fwDays.length===3?2:3,rest=2520-fixedMins;
   const unit=rest%8===0?8:1,units=rest/unit,base=Math.floor(units/n),rem=units-base*n;
   const mins=(base+(i>=n-rem?1:0))*unit;
   if(mins===504||mins<240||mins>600)return null; // 504 = dia padrão, sem ajuste
-  return{s:e.t,x:0,e:e.t+mins+60};
+  const before=Math.max(0,1320-e.t-60);return{s:e.t,x:0,e:before>=mins?e.t+mins+60:Math.floor(1320+(mins-before)*52.5/60)};
 }
 const endOf=s=>{if(s.e)return s.e;const W=wk(s.x),before=Math.max(0,1320-s.s-intOf(s));if(before>=W)return s.s+dur(s.x);return Math.floor(1320+(W-before)*52.5/60)}; // hora noturna reduzida (52min30): saída mais cedo p/ fechar a jornada
 const intOf=s=>s.x===1?120:60;
