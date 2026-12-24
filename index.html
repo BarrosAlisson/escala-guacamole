@@ -496,6 +496,20 @@ body.ro #vm-dom{display:none}
 .dlbtn:hover{border-color:var(--btn);color:var(--btn)}
 .dlbtn svg{flex:none}
 @media (max-width:560px){.dlbtn{padding:8px 13px;font-size:14px}}
+body.ro #notesbtn{display:none}
+#notesov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+#notesov .ncard{background:var(--card);color:var(--ink);border-radius:16px;max-width:480px;width:100%;max-height:86vh;overflow:auto;padding:18px}
+#notesov h3{margin:0 0 4px}
+#notesov .nhint{color:var(--mut);font-size:13px;margin:0 0 12px}
+#notesov label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+#notesov select,#notesov input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+#notesov .nrow{display:flex;gap:8px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:8px 0}
+#notesov .nrow small{color:var(--mut);display:block}
+#notesov .ndel{border:0;background:none;color:#dc2626;font-size:17px;cursor:pointer;padding:4px}
+#notesov .nbtns{display:flex;gap:8px;margin-top:14px}
+#notesov .nbtns button{flex:1;padding:11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+#notesov .nbtns .pri{background:var(--btn);color:#fff;border-color:var(--btn)}
+
 </style>
 <script>
 /* Aplica o modo claro/escuro antes de desenhar a página. Sem escolha salva, segue o aparelho. */
@@ -544,6 +558,7 @@ try{
           <button data-act="vmode" data-v="domingos" id="vm-dom" aria-pressed="false">Domingos do mês</button>
         </div>
         <div class="wchips" id="wchips" hidden></div>
+        <button class="dlbtn" id="notesbtn" data-act="notes" title="Anotações de preferência de folga da equipe (só adm)">📝 Anotações</button>
         <div class="dlgroup" role="group" aria-label="Baixar a escala em modo de exibição">
           <button class="dlbtn" id="dlimg" data-act="dlimg"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13A1.5 1.5 0 0 0 20 19.5V17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Baixar imagem</button>
           <button class="dlbtn" id="dlpdf" data-act="dlpdf"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v11m0 0 4.5-4.5M12 14 7.5 9.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13A1.5 1.5 0 0 0 20 19.5V17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Baixar PDF</button>
@@ -735,9 +750,9 @@ function norm(d,upgrade){
     emps.forEach(e=>{const m=base.emps.find(x=>normName(x.name)===normName(e.name)&&x.sec===e.sec);if(m)remap[e.id]=m.id});
     const extras=emps.filter(e=>!remap[e.id]&&!isDemo);
     const fix=o=>{const r={};for(const k in o){const v={};for(const id in o[k])v[remap[id]||id]=o[k][id];if(Object.keys(v).length)r[k]=v}return r};
-    return{v:2,emps:base.emps.concat(extras),ov:fix(ov),sh:fix(sh)};
+    return{v:2,emps:base.emps.concat(extras),ov:fix(ov),sh:fix(sh),notes:Array.isArray(d.notes)?d.notes:[]};
   }
-  return{v:2,emps,ov,sh};
+  return{v:2,emps,ov,sh,notes:Array.isArray(d.notes)?d.notes:[]};
 }
 let S;try{
   const raw=localStorage.getItem(LS),parsed=raw?JSON.parse(raw):null;
@@ -1285,6 +1300,7 @@ document.addEventListener('click',ev=>{
   }
   else if(a==='vmode')setViewMode(b.dataset.v);
   else if(a==='wchip'){weekStart=b.dataset.k;renderWeekBar()}
+  else if(a==='notes')openNotes();
   else if(a==='dlimg')downloadPrint('jpg');
   else if(a==='dlpdf')downloadPrint('pdf');
   else if(a==='blk')openBlock(b.dataset.id,b.dataset.k);
@@ -2475,6 +2491,40 @@ function pdfBlob(canvas){
   push(enc.encode(tail));
   return new Blob(parts,{type:'application/pdf'});
 }
+
+/* Anotações de preferência de folga (só adm, salva e sincroniza com a escala). */
+function openNotes(){
+  if(readOnly)return;
+  if(!Array.isArray(S.notes))S.notes=[];
+  const ov=document.createElement('div');ov.id='notesov';
+  const fmt=k=>{const[y,m,d]=k.split('-');return d+'/'+m+'/'+y};
+  const draw=()=>{
+    const list=S.notes.filter(n=>n.sec===sector).sort((a,b)=>a.date<b.date?-1:1);
+    ov.innerHTML=`<div class="ncard" role="dialog" aria-label="Anotações de preferência de folga">
+      <h3>📝 Preferências de folga · ${esc(secName(sector))}</h3>
+      <p class="nhint">Só o adm vê. Salva automaticamente e sincroniza entre aparelhos.</p>
+      ${list.length?list.map(n=>`<div class="nrow"><div><b>${esc(n.name)}</b> · ${fmt(n.date)}${n.obs?`<small>${esc(n.obs)}</small>`:''}</div><button class="ndel" data-del="${esc(n.id)}" aria-label="Excluir anotação">🗑</button></div>`).join(''):'<p class="nhint">Nenhuma preferência anotada neste setor ainda.</p>'}
+      <label>Colaborador</label>
+      <select id="nname">${E().map(e=>`<option>${esc(e.name)}</option>`).join('')}</select>
+      <label>Data da folga preferida</label>
+      <input type="date" id="ndate" min="2026-12-28" max="2027-12-31">
+      <label>Observação (opcional)</label>
+      <input type="text" id="nobs" maxlength="120" placeholder="Ex.: aniversário, viagem…">
+      <div class="nbtns"><button id="nclose">Fechar</button><button class="pri" id="nadd">Adicionar preferência</button></div>
+    </div>`;
+    ov.querySelector('#nclose').onclick=()=>ov.remove();
+    ov.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.notes=S.notes.filter(n=>n.id!==b.dataset.del);changed();draw()});
+    ov.querySelector('#nadd').onclick=()=>{
+      const name=ov.querySelector('#nname').value,date=ov.querySelector('#ndate').value,obs=ov.querySelector('#nobs').value.trim();
+      if(!name||!date){toast('Escolha o colaborador e a data da preferência.');return}
+      S.notes.push({id:'n'+Date.now(),sec:sector,name,date,obs});
+      changed();draw();toast('Preferência de folga de '+name+' anotada.');
+    };
+  };
+  ov.onclick=e=>{if(e.target===ov)ov.remove()};
+  document.body.appendChild(ov);draw();
+}
+
 async function downloadPrint(kind){
   if(genUndo){toast('Salve a escala gerada (ou volte à anterior) antes de baixar o print.');return}
   const savedS=S;
