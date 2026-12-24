@@ -584,7 +584,6 @@ try{
       <button class="mi" id="mdk" role="switch" aria-checked="false"><span>Modo escuro</span><span class="sw2" aria-hidden="true"></span></button>
       <button class="mi" id="mcor"><span>Cores da página</span><i aria-hidden="true">›</i></button>
       <button class="mi" id="macesso"><span>Acesso</span><span class="bdg" id="accb">1</span></button>
-      <button class="mi" id="mdl"><span>Baixar index.html</span><i aria-hidden="true">›</i></button>
       <button class="mi" id="mout"><span>Sair do adm</span><i aria-hidden="true">›</i></button>
       <p class="none" id="mm" role="status"></p>
     </div>
@@ -611,7 +610,7 @@ try{
         <button class="fixbtn" id="anadd" type="button">Adicionar à lista</button>
         <p class="none" style="margin-top:8px">Depois de adicionar, toque em <b>Salvar</b> para o novo acesso valer.</p>
       </div>
-      <p class="note">Os acessos salvos ficam neste aparelho e neste navegador. Ao baixar o index.html nas Configurações, eles vão junto no arquivo — é esse arquivo que você sobe no GitHub.</p>
+      <p class="note">Os acessos salvos ficam neste aparelho e neste navegador.</p>
     </div>
   </div>
   <div class="mf" id="af" hidden><button id="asv">Salvar</button><button id="acn">Cancelar</button><p class="none" id="as" role="status"></p></div>
@@ -2488,7 +2487,6 @@ function downloadIndex(){
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast('index.html baixado: arquivo único, pronto para subir no GitHub.');
 }
-$('mdl').addEventListener('click',downloadIndex);
 function openAnnual(){
   $('ab').innerHTML=MONTHS.map((name,m)=>{
     let folgas=0,suns=0;
