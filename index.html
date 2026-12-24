@@ -586,6 +586,11 @@ try{
       <button class="mi" id="macesso"><span>Acesso</span><span class="bdg" id="accb">1</span></button>
       <button class="mi" id="mout"><span>Sair do adm</span><i aria-hidden="true">›</i></button>
       <p class="none" id="mm" role="status"></p>
+      <div id="medbar" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+        <button class="cn" id="medit" style="font-size:12px;padding:4px 10px">Editar</button>
+        <button class="cn" id="medcancel" hidden>Cancelar</button>
+        <button class="ed" id="medsave" hidden>Salvar</button>
+      </div>
     </div>
     <div id="mcores" hidden>
       <p class="hint">Escolha a cor de cada parte da página. As mudanças aparecem na hora e só ficam guardadas quando você clica em Salvar.</p>
@@ -1515,6 +1520,40 @@ $('mdk').addEventListener('click',()=>{
 if(window.matchMedia){const mq=matchMedia('(prefers-color-scheme: dark)');
   if(mq.addEventListener)mq.addEventListener('change',ev=>{let v=null;try{v=localStorage.getItem(LS+'-modo')}catch(e){}if(!v)setMode(ev.matches?'dark':'light')});}
 syncDark();
+
+/* ---------- organizar categorias das Configurações (Editar embaixo) ---------- */
+(function(){
+  const ids=['mfer','mcon','mdk','mcor','macesso','mout'];
+  const home=$('mhome');let editing=false,backup=null;
+  function applyOrder(order){order.forEach(id=>{const el=$(id);if(el)home.insertBefore(el,$('mm'))})}
+  try{const o=JSON.parse(localStorage.getItem(LS+'-menuordem')||'null');if(Array.isArray(o))applyOrder(o.filter(id=>ids.includes(id)))}catch(e){}
+  function arrows(on){
+    ids.forEach(id=>{const el=$(id);if(!el)return;
+      el.querySelectorAll('.mord').forEach(a=>a.remove());
+      el.style.pointerEvents='';
+      if(on){el.style.pointerEvents='none';
+        ['↑','↓'].forEach((t,i)=>{const b=document.createElement('span');b.className='mord';b.setAttribute('role','button');b.textContent=t;
+          b.setAttribute('aria-label',(i?'Descer ':'Subir ')+el.textContent.trim());
+          b.style.cssText='pointer-events:auto;margin-left:6px;padding:2px 9px;border-radius:8px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;cursor:pointer';
+          b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();
+            const items=ids.map(x=>$(x)).filter(Boolean),ix=items.indexOf(el),j=ix+(i?1:-1);
+            if(j<0||j>=items.length)return;
+            if(i)home.insertBefore(items[j],el);else home.insertBefore(el,items[j]);
+            arrows(true)});
+          el.appendChild(b)})}});
+  }
+  function setEdit(on){
+    editing=on;$('medit').hidden=on;$('medsave').hidden=!on;$('medcancel').hidden=!on;arrows(on);
+    $('mm').textContent=on?'Use ↑ ↓ para mover as categorias. Depois toque em Salvar.':'';
+  }
+  $('medit').addEventListener('click',()=>{backup=ids.map(id=>$(id)).filter(Boolean).sort((a,b)=>[...home.children].indexOf(a)-[...home.children].indexOf(b)).map(el=>el.id);setEdit(true)});
+  $('medsave').addEventListener('click',()=>{
+    const order=[...home.children].map(el=>el.id).filter(id=>ids.includes(id));
+    try{localStorage.setItem(LS+'-menuordem',JSON.stringify(order))}catch(e){}
+    setEdit(false);$('mm').textContent='Ordem salva.';toast('Ordem das configurações salva.')});
+  $('medcancel').addEventListener('click',()=>{if(backup)applyOrder(backup);setEdit(false)});
+})();
+
 $('mn').addEventListener('click',openMenu);
 $('mcor').addEventListener('click',openColors);
 $('mbk').addEventListener('click',()=>leave(true,true));
