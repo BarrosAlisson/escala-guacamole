@@ -1019,7 +1019,11 @@ function firstWeekSh(e,k){
   const unit=rest%8===0?8:1,units=rest/unit,base=Math.floor(units/n),rem=units-base*n;
   const mins=(base+(i>=n-rem?1:0))*unit;
   if(mins===504||mins<240||mins>600)return null; // 504 = dia padrão, sem ajuste
-  const before=Math.max(0,1320-e.t-60);return{s:e.t,x:0,e:before>=mins?e.t+mins+60:Math.floor(1320+(mins-before)*52.5/60)};
+  const before=Math.max(0,1320-e.t-60);if(before>=mins)return{s:e.t,x:0,e:e.t+mins+60};
+  // Saída em minuto inteiro que fecha a jornada convertida (sem perder 1–2 min no arredondamento da hora noturna)
+  const baseEnd=Math.floor(1320+(mins-before)*52.5/60);let best=baseEnd,bd=1e9;
+  for(let end=baseEnd-1;end<=baseEnd+2;end++){const d=Math.abs(Math.round(end-e.t-60+(end-1320)/7)-mins);if(d<bd){bd=d;best=end}}
+  return{s:e.t,x:0,e:best};
 }
 const endOf=s=>{if(s.e)return s.e;const W=wk(s.x),before=Math.max(0,1320-s.s-intOf(s));if(before>=W)return s.s+dur(s.x);return Math.floor(1320+(W-before)*52.5/60)}; // hora noturna reduzida (52min30): saída mais cedo p/ fechar a jornada
 const intOf=s=>s.x===1?120:60;
