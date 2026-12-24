@@ -2515,12 +2515,13 @@ function openNotes(){
   if(!Array.isArray(S.notes))S.notes=[];
   const ov=document.createElement('div');ov.id='notesov';
   const fmt=k=>{const[y,m,d]=k.split('-');return d+'/'+m+'/'+y};
+  const wdOf=k=>{const[y,m,d]=k.split('-').map(Number);return ['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(y,m-1,d).getDay()]};
   const draw=()=>{
     const list=S.notes.filter(n=>n.sec===sector).sort((a,b)=>a.date<b.date?-1:1);
     ov.innerHTML=`<div class="ncard" role="dialog" aria-label="Anotações de preferência de folga">
       <h3>📝 Preferências de folga · ${esc(secName(sector))}</h3>
       <p class="nhint">Só o adm vê. Salva automaticamente e sincroniza entre aparelhos.</p>
-      ${list.length?list.map(n=>`<div class="nrow"><div><b>${esc(n.name)}</b> · ${fmt(n.date)}${n.obs?`<small>${esc(n.obs)}</small>`:''}</div><button class="ndel" data-del="${esc(n.id)}" aria-label="Excluir anotação">🗑</button></div>`).join(''):'<p class="nhint">Nenhuma preferência anotada neste setor ainda.</p>'}
+      ${list.length?list.map(n=>`<div class="nrow"><div><b>${esc(n.name)}</b> · ${fmt(n.date)} (${wdOf(n.date)})${n.obs?`<small>${esc(n.obs)}</small>`:''}</div><button class="ndel" data-edit="${esc(n.id)}" aria-label="Editar anotação" style="color:var(--btn)">✎</button><button class="ndel" data-del="${esc(n.id)}" aria-label="Excluir anotação">🗑</button></div>`).join(''):'<p class="nhint">Nenhuma preferência anotada neste setor ainda.</p>'}
       <label>Colaborador</label>
       <button type="button" class="npick" id="nname"><span class="ph">Selecionar funcionário</span><span>▾</span></button>
       <div id="nnamepop"></div>
@@ -2531,9 +2532,9 @@ function openNotes(){
       <input type="text" id="nobs" maxlength="120" placeholder="Ex.: aniversário, viagem…">
       <div class="nbtns"><button id="nclose">Fechar</button><button class="pri" id="nadd">Adicionar preferência</button></div>
     </div>`;
-    ov.querySelector('#nclose').onclick=()=>ov.remove();
+    ov.querySelector('#nclose').onclick=()=>{if(editId){draw()}else ov.remove()};
     ov.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.notes=S.notes.filter(n=>n.id!==b.dataset.del);changed();draw()});
-    let selName='',selDate='';
+    let selName='',selDate='',editId=null;
     const nameBtn=ov.querySelector('#nname'),namePop=ov.querySelector('#nnamepop');
     nameBtn.onclick=()=>{
       if(namePop.innerHTML){namePop.innerHTML='';return}
@@ -2553,12 +2554,23 @@ function openNotes(){
       datePop.innerHTML=h+'</div></div>';
       datePop.querySelector('#cprev').onclick=()=>{if(cy===2026&&cm===11)return;cm--;if(cm<0){cm=11;cy--}drawCal()};
       datePop.querySelector('#cnext').onclick=()=>{if(cy===2027&&cm===11)return;cm++;if(cm>11){cm=0;cy++}drawCal()};
-      datePop.querySelectorAll('.dy:not(:disabled)').forEach(b=>b.onclick=()=>{selDate=b.dataset.k;dateBtn.innerHTML='<span>'+fmt(selDate)+'</span><span>▾</span>';datePop.innerHTML=''});
+      datePop.querySelectorAll('.dy:not(:disabled)').forEach(b=>b.onclick=()=>{selDate=b.dataset.k;dateBtn.innerHTML='<span>'+fmt(selDate)+' ('+wdOf(selDate)+')</span><span>▾</span>';datePop.innerHTML=''});
     };
     dateBtn.onclick=()=>{if(datePop.innerHTML){datePop.innerHTML='';return}namePop.innerHTML='';drawCal()};
+    ov.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+      const n=S.notes.find(x=>x.id===b.dataset.edit);if(!n)return;
+      editId=n.id;selName=n.name;selDate=n.date;
+      nameBtn.innerHTML='<span>'+esc(selName)+'</span><span>▾</span>';
+      dateBtn.innerHTML='<span>'+fmt(selDate)+' ('+wdOf(selDate)+')</span><span>▾</span>';
+      ov.querySelector('#nobs').value=n.obs||'';
+      ov.querySelector('#nadd').textContent='Salvar edição';
+      ov.querySelector('#nclose').textContent='Cancelar edição';
+      ov.querySelector('.ncard').scrollTop=99999;
+    });
     ov.querySelector('#nadd').onclick=()=>{
       const name=selName,date=selDate,obs=ov.querySelector('#nobs').value.trim();
       if(!name||!date){toast('Escolha o colaborador e a data da preferência.');return}
+      if(editId){const n=S.notes.find(x=>x.id===editId);if(n){n.name=name;n.date=date;n.obs=obs}changed();draw();toast('Anotação de '+name+' atualizada.');return}
       S.notes.push({id:'n'+Date.now(),sec:sector,name,date,obs});
       changed();draw();toast('Preferência de folga de '+name+' anotada.');
     };
