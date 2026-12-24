@@ -649,7 +649,7 @@ try{
   <p id="cfm" style="font-weight:700"></p>
   <div class="pa2" style="justify-content:flex-end"><button class="cn" id="cfn">Voltar</button><button class="ed" id="cfy">Descartar</button></div>
 </div></div>
-<div class="gbar" id="gbar" role="region" aria-label="Escala gerada ainda não salva" hidden><span>Escala gerada, ainda não salva</span><button class="cn" data-act="undo">Voltar anterior</button><button class="ed" data-act="gsave">Salvar</button></div>
+<div class="gbar" id="gbar" role="region" aria-label="Escala gerada e salva automaticamente" hidden><span>Escala gerada e salva automaticamente</span><button class="cn" data-act="undo">Voltar anterior</button><button class="ed" data-act="gsave">OK</button></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="pop" id="shp" hidden><div class="pc" role="dialog" aria-modal="true" aria-label="Compartilhar a escala">
   <div class="ph"><h2>Compartilhar a escala</h2><button class="x" id="shx" aria-label="Fechar">×</button></div>
@@ -1060,15 +1060,14 @@ function gapWarn(e,k){
 
 function persist(data=S){
   if(readOnly)return;
-  if(genUndo)data={...data,ov:JSON.parse(genUndo.ov),sh:JSON.parse(genUndo.sh)};
   try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}
   if(!ref){setStatus('Salvo neste navegador');return}
   if(!loaded)return;
   setStatus('Salvando…');clearTimeout(tm);
   tm=setTimeout(async()=>{try{await ref.set(data);setStatus('Salvo')}catch(e){setStatus('Salvo só neste navegador')}},500);
 }
-// Edits made in the panel stay as a draft until "Salvar" is pressed; B holds the last saved state.
-function changed(){dirty=true;if(panelOpen){unsaved=true;render();setStatus('Alterações não salvas')}else{render();persist()}}
+// Toda alteração salva automaticamente na hora (pedido da adm 23/12/2026).
+function changed(){dirty=true;unsaved=false;render();persist();setStatus('Salvo automaticamente')}
 // Team changes (add/remove) are saved right away, also into the saved copy while a draft is open.
 function teamChange(f){f(S);if(B)f(B);dirty=true;render();persist(unsaved?B:S)}
 
@@ -1143,7 +1142,7 @@ function renderPanel(){
     +`<div class="cols"><div class="col w"><h3>Trabalham (${W.length})</h3>${cards(W)}</div><div class="col f"><h3>Folga (${F.length})</h3>${list(F)}</div></div>`
     +(BL.length?`<div class="col f"><h3>Sem escala (${BL.length}) — toque para escalar</h3>${list(BL)}</div>`:'')
     +(hasAdj?'<button class="link" data-act="reset">Voltar ao padrão deste dia</button>':'')
-    +`<div class="pf"><span class="us${unsaved?' on':''}" role="status">${unsaved?'Alterações não salvas':'Nenhuma alteração'}</span><button class="cn" data-act="cancel">Cancelar</button><button class="ed" data-act="save">Salvar</button></div>`;
+    +`<div class="pf"><span class="us" role="status">Salvo automaticamente</span><button class="ed" data-act="save">Fechar</button></div>`;
 }
 function renderTeam(){
   $('th').textContent='Funcionários: '+SECS.find(x=>x[0]===sector)[1]+' ('+E().length+')';
