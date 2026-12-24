@@ -502,7 +502,10 @@ body.ro #notesbtn{display:none}
 #notesov h3{margin:0 0 4px}
 #notesov .nhint{color:var(--mut);font-size:13px;margin:0 0 12px}
 #notesov label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
-#notesov select,#notesov input{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+#notesov select,#notesov input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
+#notesov select{font-weight:700}
+#notesov input[type=date]{font-weight:700;border-radius:10px;padding:9px 12px}
+#notesov input[type=text]{background:var(--bg);font-weight:500}
 #notesov .nrow{display:flex;gap:8px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:8px 0}
 #notesov .nrow small{color:var(--mut);display:block}
 #notesov .ndel{border:0;background:none;color:#dc2626;font-size:17px;cursor:pointer;padding:4px}
