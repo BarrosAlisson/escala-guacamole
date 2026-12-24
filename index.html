@@ -584,6 +584,7 @@ try{
       <button class="mi" id="mdk" role="switch" aria-checked="false"><span>Modo escuro</span><span class="sw2" aria-hidden="true"></span></button>
       <button class="mi" id="mcor"><span>Cores da página</span><i aria-hidden="true">›</i></button>
       <button class="mi" id="macesso"><span>Acesso</span><span class="bdg" id="accb">1</span></button>
+      <button class="mi" id="msync"><span>Sincronização</span><span class="bdg" id="syncb">…</span></button>
       <button class="mi" id="mout"><span>Sair do adm</span><i aria-hidden="true">›</i></button>
       <p class="none" id="mm" role="status"></p>
       <div id="medbar" style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
@@ -1064,7 +1065,8 @@ function gapWarn(e,k){
 
 function persist(data=S){
   if(readOnly)return;
-  try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}
+  try{localStorage.setItem(LS,JSON.stringify(data));localStorage.setItem(LS+'-ts',String(Date.now()))}catch(e){}
+  if(window.__syncUp)window.__syncUp(data);
   if(!ref){setStatus('Salvo neste navegador');return}
   if(!loaded)return;
   setStatus('Salvando…');clearTimeout(tm);
@@ -1523,7 +1525,7 @@ syncDark();
 
 /* ---------- organizar categorias das Configurações (Editar embaixo, arrastar flutuando) ---------- */
 (function(){
-  const ids=['mfer','mcon','mdk','mcor','macesso','mout'];
+  const ids=['mfer','mcon','mdk','mcor','macesso','msync','mout'];
   const home=$('mhome');let editing=false,backup=null,drag=null;
   function applyOrder(order){order.forEach(id=>{const el=$(id);if(el)home.insertBefore(el,$('mm'))})}
   try{const o=JSON.parse(localStorage.getItem(LS+'-menuordem')||'null');if(Array.isArray(o))applyOrder(o.filter(id=>ids.includes(id)))}catch(e){}
@@ -2844,6 +2846,58 @@ if(document.documentElement.classList.contains('locked'))setLocked(true);
     catch(e){S={emps:[],ov:{},sh:{}};setStatus('Link inválido. Peça um novo link a quem montou a escala.')}
     applyView();render();
   }else{setStatus('Salvo neste aparelho');applyView()}
+})();
+</script>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+/* Sincronização Firebase: adm logado com Google escreve; equipe só lê. */
+(function(){
+  try{
+    firebase.initializeApp({apiKey:"AIzaSyAowqx1bK1Hkt0yq486FtYRtRCmlshXZl4",authDomain:"escala-guacamole.firebaseapp.com",projectId:"escala-guacamole",storageBucket:"escala-guacamole.firebasestorage.app",messagingSenderId:"1049102596750",appId:"1:1049102596750:web:aa0384e040c522a15527df"});
+  }catch(e){return}
+  const db=firebase.firestore(),doc=db.collection('escala').doc('atual');
+  const badge=t=>{const b=document.getElementById('syncb');if(b)b.textContent=t};
+  let user=null,upTm=null,applying=false;
+  const localTs=()=>+(localStorage.getItem(LS+'-ts')||0);
+  function applyCloud(d){
+    applying=true;
+    try{S=norm(JSON.parse(d.data),true);localStorage.setItem(LS,d.data);localStorage.setItem(LS+'-ts',String(d.ts));render()}catch(e){}
+    applying=false;
+  }
+  function upload(data){
+    if(!user||applying)return;
+    clearTimeout(upTm);
+    upTm=setTimeout(()=>{doc.set({data:JSON.stringify(data||S),ts:Date.now()}).then(()=>badge('sincronizado')).catch(()=>badge('erro'))},600);
+  }
+  window.__syncUp=data=>upload(data);
+  // Leitura inicial (equipe e adm): nuvem mais nova que o aparelho vence.
+  doc.get().then(snap=>{
+    if(snap.exists){const d=snap.data();if(d&&d.data&&d.ts>localTs())applyCloud(d)}
+    badge(user?'sincronizado':'entrar');
+  }).catch(()=>badge('offline'));
+  // Atualizações ao vivo de outro aparelho.
+  doc.onSnapshot(snap=>{
+    if(!snap.exists||applying)return;const d=snap.data();
+    if(d&&d.data&&d.ts>localTs()+1500)applyCloud(d);
+  },()=>{});
+  firebase.auth().onAuthStateChanged(u=>{
+    user=u;badge(u?'sincronizado':'entrar');
+    if(u)doc.get().then(snap=>{
+      if(!snap.exists||!snap.data().data){upload(S);return}
+      const d=snap.data();
+      if(d.ts>localTs())applyCloud(d);else upload(S);
+    }).catch(()=>badge('erro'));
+  });
+  const btn=document.getElementById('msync');
+  if(btn)btn.addEventListener('click',()=>{
+    if(user){toast('Sincronização ativa: '+user.email);return}
+    firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())
+      .then(()=>toast('Sincronização ativada.'))
+      .catch(()=>toast('Não foi possível entrar com o Google.'));
+  });
 })();
 </script>
 </body>
