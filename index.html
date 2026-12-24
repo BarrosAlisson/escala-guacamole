@@ -1285,7 +1285,7 @@ document.addEventListener('click',ev=>{
   }
   else if(a==='vmode')setViewMode(b.dataset.v);
   else if(a==='wchip'){weekStart=b.dataset.k;renderWeekBar()}
-  else if(a==='dlimg')downloadPrint('png');
+  else if(a==='dlimg')downloadPrint('jpg');
   else if(a==='dlpdf')downloadPrint('pdf');
   else if(a==='blk')openBlock(b.dataset.id,b.dataset.k);
   else if(a==='irr')openIrr(b.dataset.s);
@@ -2269,7 +2269,7 @@ function syncDlLabels(){
   const per=viewMode==='semana'&&weekStart
     ?'semana de '+fmtD(weekStart)+' a '+fmtD(addD(weekStart,6)>PERIOD_END?PERIOD_END:addD(weekStart,6))
     :cap(MONTHS[view.m])+' de 2027';
-  img.title='Baixar imagem (PNG) da escala de '+sec+', '+per+', em modo de exibição';
+  img.title='Baixar imagem (JPG) da escala de '+sec+', '+per+', em modo de exibição';
   pdf.title='Baixar PDF da escala de '+sec+', '+per+', em modo de exibição';
   img.setAttribute('aria-label',img.title);pdf.setAttribute('aria-label',pdf.title);
 }
@@ -2488,12 +2488,12 @@ async function downloadPrint(kind){
       a.href=URL.createObjectURL(blob);a.download=sheet.name+'.'+kind;
       document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-      toast((kind==='png'?'Imagem':'PDF')+' da escala de '+sheet.label+' baixado, em modo de exibição.');
+      toast((kind==='jpg'?'Imagem JPG':'PDF')+' da escala de '+sheet.label+' baixado, em modo de exibição.');
     };
     if(kind==='pdf')save(pdfBlob(sheet.canvas));
     else if(sheet.canvas.toBlob)sheet.canvas.toBlob(b=>{
       if(b)save(b);else toast('Não consegui gerar a imagem neste navegador. Tente o PDF.');
-    },'image/png');
+    },'image/jpeg',0.92);
     else toast('Não consegui gerar a imagem neste navegador. Tente o PDF.');
   }catch(e){
     toast('Não consegui gerar o print agora. Tente de novo.');
