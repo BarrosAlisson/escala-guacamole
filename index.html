@@ -509,6 +509,20 @@ body.ro #notesbtn{display:none}
 #notesov .nrow{display:flex;gap:8px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:8px 0}
 #notesov .nrow small{color:var(--mut);display:block}
 #notesov .ndel{border:0;background:none;color:#dc2626;font-size:17px;cursor:pointer;padding:4px}
+
+#notesov .npick{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+#notesov .npick .ph{color:var(--mut);font-weight:500}
+#notesov .npop{border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,.16)}
+#notesov .nopt{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:9px 10px;border-radius:8px;cursor:pointer}
+#notesov .nopt:hover{background:var(--bg)}
+#notesov .ncal-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;padding:2px 4px 8px}
+#notesov .ncal-head button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;width:32px;height:32px;cursor:pointer;font:inherit}
+#notesov .ncal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+#notesov .ncal .wd{font-size:11px;color:var(--mut);font-weight:700;padding:3px 0}
+#notesov .ncal .dy{border:0;background:none;color:var(--ink);font:inherit;padding:8px 0;border-radius:8px;cursor:pointer}
+#notesov .ncal .dy:hover{background:var(--bg)}
+#notesov .ncal .dy.on{background:var(--btn);color:#fff;font-weight:700}
+#notesov .ncal .dy:disabled{opacity:.3;cursor:default}
 #notesov .nbtns{display:flex;gap:8px;margin-top:14px}
 #notesov .nbtns button{flex:1;padding:11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
 #notesov .nbtns .pri{background:var(--btn);color:#fff;border-color:var(--btn)}
@@ -2508,17 +2522,42 @@ function openNotes(){
       <p class="nhint">Só o adm vê. Salva automaticamente e sincroniza entre aparelhos.</p>
       ${list.length?list.map(n=>`<div class="nrow"><div><b>${esc(n.name)}</b> · ${fmt(n.date)}${n.obs?`<small>${esc(n.obs)}</small>`:''}</div><button class="ndel" data-del="${esc(n.id)}" aria-label="Excluir anotação">🗑</button></div>`).join(''):'<p class="nhint">Nenhuma preferência anotada neste setor ainda.</p>'}
       <label>Colaborador</label>
-      <select id="nname">${E().map(e=>`<option>${esc(e.name)}</option>`).join('')}</select>
+      <button type="button" class="npick" id="nname"><span class="ph">Selecionar funcionário</span><span>▾</span></button>
+      <div id="nnamepop"></div>
       <label>Data da folga preferida</label>
-      <input type="date" id="ndate" min="2026-12-28" max="2027-12-31">
+      <button type="button" class="npick" id="ndate"><span class="ph">Selecionar data</span><span>▾</span></button>
+      <div id="ndatepop"></div>
       <label>Observação (opcional)</label>
       <input type="text" id="nobs" maxlength="120" placeholder="Ex.: aniversário, viagem…">
       <div class="nbtns"><button id="nclose">Fechar</button><button class="pri" id="nadd">Adicionar preferência</button></div>
     </div>`;
     ov.querySelector('#nclose').onclick=()=>ov.remove();
     ov.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.notes=S.notes.filter(n=>n.id!==b.dataset.del);changed();draw()});
+    let selName='',selDate='';
+    const nameBtn=ov.querySelector('#nname'),namePop=ov.querySelector('#nnamepop');
+    nameBtn.onclick=()=>{
+      if(namePop.innerHTML){namePop.innerHTML='';return}
+      ov.querySelector('#ndatepop').innerHTML='';
+      namePop.innerHTML='<div class="npop">'+E().map(e=>`<button type="button" class="nopt">${esc(e.name)}</button>`).join('')+'</div>';
+      namePop.querySelectorAll('.nopt').forEach(b=>b.onclick=()=>{selName=b.textContent;nameBtn.innerHTML='<span>'+esc(selName)+'</span><span>▾</span>';namePop.innerHTML=''});
+    };
+    const dateBtn=ov.querySelector('#ndate'),datePop=ov.querySelector('#ndatepop');
+    let cy=2027,cm=0;
+    const drawCal=()=>{
+      const first=new Date(cy,cm,1),start=(first.getDay()+6)%7,days=new Date(cy,cm+1,0).getDate();
+      let h='<div class="npop"><div class="ncal-head"><button type="button" id="cprev">‹</button><span>'+cap(MONTHS[cm])+' de '+cy+'</span><button type="button" id="cnext">›</button></div><div class="ncal">'
+        +['S','T','Q','Q','S','S','D'].map(w=>'<span class="wd">'+w+'</span>').join('');
+      for(let i=0;i<start;i++)h+='<span></span>';
+      for(let d=1;d<=days;d++){const k=cy+'-'+String(cm+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+        h+=`<button type="button" class="dy${k===selDate?' on':''}" data-k="${k}" ${k<'2026-12-28'||k>'2027-12-31'?'disabled':''}>${d}</button>`}
+      datePop.innerHTML=h+'</div></div>';
+      datePop.querySelector('#cprev').onclick=()=>{if(cy===2026&&cm===11)return;cm--;if(cm<0){cm=11;cy--}drawCal()};
+      datePop.querySelector('#cnext').onclick=()=>{if(cy===2027&&cm===11)return;cm++;if(cm>11){cm=0;cy++}drawCal()};
+      datePop.querySelectorAll('.dy:not(:disabled)').forEach(b=>b.onclick=()=>{selDate=b.dataset.k;dateBtn.innerHTML='<span>'+fmt(selDate)+'</span><span>▾</span>';datePop.innerHTML=''});
+    };
+    dateBtn.onclick=()=>{if(datePop.innerHTML){datePop.innerHTML='';return}namePop.innerHTML='';drawCal()};
     ov.querySelector('#nadd').onclick=()=>{
-      const name=ov.querySelector('#nname').value,date=ov.querySelector('#ndate').value,obs=ov.querySelector('#nobs').value.trim();
+      const name=selName,date=selDate,obs=ov.querySelector('#nobs').value.trim();
       if(!name||!date){toast('Escolha o colaborador e a data da preferência.');return}
       S.notes.push({id:'n'+Date.now(),sec:sector,name,date,obs});
       changed();draw();toast('Preferência de folga de '+name+' anotada.');
