@@ -525,6 +525,28 @@ body.ro #notesbtn{display:none}
 #notesov .ncal .dy:disabled{opacity:.3;cursor:default}
 
 
+
+/* Aprimoramento celular (26/12/2026) */
+@media (max-width:700px){
+  body{padding-bottom:env(safe-area-inset-bottom,0px)}
+  .vseg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .vseg::-webkit-scrollbar{display:none}
+  .vseg button{padding:11px 14px;white-space:nowrap;min-height:44px}
+  .wchips{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px;scrollbar-width:none}
+  .wchips::-webkit-scrollbar{display:none}
+  .wchip{white-space:nowrap;min-height:38px}
+  .dlgroup{width:100%;margin-left:0}
+  .dlbtn{flex:1;justify-content:center;min-height:44px}
+  .nav button,.tb{min-height:44px}
+  input,select,textarea{font-size:16px}
+  .pop{place-items:end center;padding:0}
+  .pc{width:100%;max-height:92dvh;border-radius:26px 26px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  #notesov{align-items:flex-end;padding:0}
+  #notesov .ncard{max-width:none;max-height:92dvh;border-radius:26px 26px 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  #notesov .nopt{padding:13px 10px}
+  #notesov .ncal .dy{padding:11px 0}
+  .toast{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+}
 /* Liquid glass em todos os pop-ups (aprovado pela adm 26/12/2026) */
 .pop{background:rgba(20,10,30,.28);backdrop-filter:blur(6px) saturate(140%);-webkit-backdrop-filter:blur(6px) saturate(140%)}
 .pc,.menu{background:color-mix(in srgb,var(--card) 68%,transparent);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.45);box-shadow:0 24px 60px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.55)}
