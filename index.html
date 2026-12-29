@@ -393,6 +393,10 @@ html.locked .loginpop{display:grid}
 .whd{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-weight:700;color:var(--mut);font-size:13px}
 .whd b{font:900 17px/1 Archivo,system-ui,sans-serif;color:var(--ink)}
 .whd.today{box-shadow:inset 0 0 0 2px var(--today)}
+.day .lock{position:absolute;top:5px;right:6px;font-size:11px;opacity:.8}
+.day{position:relative}
+.locked .seg,.locked .mini,.locked .tmbtn{opacity:.45;pointer-events:none}
+.lockbar{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:var(--ye);color:#1c1220;font-weight:700;font-size:13px}
 .whd.today b{color:var(--today)}
 .whd.hol{background:var(--hg);color:var(--on-hg)}.whd.fac{background:var(--pf);color:var(--on-pf)}
 .wname{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 10px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);overflow-wrap:anywhere;text-align:center}
@@ -777,9 +781,9 @@ function norm(d,upgrade){
     emps.forEach(e=>{const m=base.emps.find(x=>normName(x.name)===normName(e.name)&&x.sec===e.sec);if(m)remap[e.id]=m.id});
     const extras=emps.filter(e=>!remap[e.id]&&!isDemo);
     const fix=o=>{const r={};for(const k in o){const v={};for(const id in o[k])v[remap[id]||id]=o[k][id];if(Object.keys(v).length)r[k]=v}return r};
-    return{v:2,emps:base.emps.concat(extras),ov:fix(ov),sh:fix(sh),notes:Array.isArray(d.notes)?d.notes:[]};
+    return{v:2,emps:base.emps.concat(extras),ov:fix(ov),sh:fix(sh),notes:Array.isArray(d.notes)?d.notes:[],mod:(d.mod&&typeof d.mod==='object')?d.mod:{}};
   }
-  return{v:2,emps,ov,sh,notes:Array.isArray(d.notes)?d.notes:[]};
+  return{v:2,emps,ov,sh,notes:Array.isArray(d.notes)?d.notes:[],mod:(d.mod&&typeof d.mod==='object')?d.mod:{}};
 }
 let S;try{
   const raw=localStorage.getItem(LS),parsed=raw?JSON.parse(raw):null;
@@ -790,6 +794,10 @@ let S;try{
 
 const now=new Date();
 const today=key(now.getFullYear(),now.getMonth(),now.getDate());
+const isPast=k=>k<today; // dia passado: edição bloqueada (cadeado)
+const stampMod=k=>{S.mod=S.mod||{};S.mod[k]=Date.now()};
+const modLabel=k=>{const t=S.mod&&S.mod[k];return t?'Última modificação: '+new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Última modificação: sem registro'};
+const lockMsg=()=>toast('🔒 Dia passado bloqueado para edição.');
 const refKey=clampKey(today); // antes do início vale 28/12/2026; depois do fim, 31/12/2027
 let view={y:2027,m:refKey<='2026-12-31'?0:+refKey.slice(5,7)-1};
 let sel={t:'day',k:refKey};
@@ -812,11 +820,15 @@ function ensureWeek(){
   return weeks;
 }
 function setOvId(e,k,next){
+  if(isPast(k))return;
+  stampMod(k);
   const o=S.ov[k]=S.ov[k]||{};
   o[e.id]=next; // explícito: dia preenchido pelo adm
   if(!Object.keys(o).length)delete S.ov[k];
 }
 function setShId(e,k,val){
+  if(isPast(k))return;
+  stampMod(k);
   const o=S.sh[k]=S.sh[k]||{};
   if(val)o[e.id]=val;else delete o[e.id];
   if(!Object.keys(o).length)delete S.sh[k];
@@ -849,7 +861,7 @@ function renderWeek(){
   const head='<div></div>'+keys.map((k,i)=>{
     if(!inPeriod(k))return '<div class="whd out" aria-hidden="true"><span>—</span></div>';
     const hi=holInfo(k),cls=hi?(hi.cat==='facultativo'?' fac':' hol'):'';
-    return `<div class="whd${cls}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>${WD[i]}</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`;
+    return `<div class="whd${cls}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>${WD[i]}${isPast(k)?' 🔒':''}</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`;
   }).join('');
   const rows=E().map(e=>`<div class="wname"><b>${esc(e.name)}</b></div>`+keys.map((k,i)=>{
     if(!inPeriod(k))return '<div class="wblk out" aria-hidden="true">—</div>';
@@ -872,7 +884,7 @@ function renderWeek(){
 function renderSundays(){
   if(readOnly){$('sundays').innerHTML='';return}
   const{y,m}=view,suns=calDays(y,m).filter(dt=>dt.getDay()===0&&dt.getMonth()===m).map(dt=>kd(dt)).filter(inPeriod);
-  const head='<div></div>'+suns.map(k=>{const hi=holInfo(k);return `<div class="whd${hi?(hi.cat==='facultativo'?' fac':' hol'):''}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>Domingo</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`}).join('');
+  const head='<div></div>'+suns.map(k=>{const hi=holInfo(k);return `<div class="whd${hi?(hi.cat==='facultativo'?' fac':' hol'):''}${k===today?' today':''}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}"><span>Domingo${isPast(k)?' 🔒':''}</span><b>${+k.slice(8,10)}</b><span>${MONTHS[+k.slice(5,7)-1].slice(0,3)}</span></div>`}).join('');
   const rows=E().map(e=>{
     const offs=suns.filter(k=>st(e,k)==='off').length,pagos=suns.filter(k=>paidSun(e,k)).length,alvo=e.sex==='F'?2:1,ok=offs+pagos>=alvo;
     return `<div class="wname"><b>${esc(e.name)}</b><small>${e.sex==='F'?'♀':'♂'} ${offs} folga(s)${pagos?' + '+pagos+' pago em hora':''} de ${alvo} domingo(s) ${ok?'✓':'⚠'}</small></div>`+suns.map(k=>{
@@ -1147,7 +1159,7 @@ function renderCal(){
     const on=sel.t==='day'&&sel.k===k&&(popOpen||panelOpen);
     const cls=hi?(hi.cat==='facultativo'?' fac':' hol'):'';
     const tag=hi?`<span class="htag">${hi.cat==='facultativo'?'Ponto facultativo':'Feriado'}</span>`:'';
-    h+=`<button class="day${other?' prevm':''}${k===today?' today':''}${on?' sel':''}${cls}" data-act="day" data-k="${k}" aria-pressed="${on}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}" aria-label="Dia ${d}${other?' de dezembro de 2026':''}${hi?' ('+CATL[hi.cat]+': '+esc(hi.name)+')':''}: ${W} trabalham, ${F} de folga"><b>${d}${other?'<small> dez</small>':''}</b>${tag}${s.length?`<span class="ct"><span class="work">${W}<em> ${W===1?'trabalha':'trabalham'}</em></span><span class="off">${F}<em> de folga</em></span></span>`:''}</button>`;
+    h+=`<button class="day${other?' prevm':''}${k===today?' today':''}${on?' sel':''}${cls}" data-act="day" data-k="${k}" aria-pressed="${on}" title="${esc(hi?CATL[hi.cat]+': '+hi.name:'')}" aria-label="Dia ${d}${other?' de dezembro de 2026':''}${hi?' ('+CATL[hi.cat]+': '+esc(hi.name)+')':''}: ${W} trabalham, ${F} de folga"><b>${d}${other?'<small> dez</small>':''}</b>${isPast(k)?'<span class="lock" title="Dia passado: edição bloqueada">🔒</span>':''}${tag}${s.length?`<span class="ct"><span class="work">${W}<em> ${W===1?'trabalha':'trabalham'}</em></span><span class="off">${F}<em> de folga</em></span></span>`:''}</button>`;
   }
   $('grid').innerHTML=h;
   $('em').hidden=E().length>0;$('em').textContent=readOnly?'Nenhum funcionário neste setor.':'Nenhum funcionário neste setor ainda. Adicione na seção Funcionários, abaixo do calendário.';
@@ -1184,7 +1196,9 @@ function renderPanel(){
       +`<div class="w2">${w.partial?'Semana até 31/12':'Semana'}: ${hm(w.mins)} em ${w.days} ${w.days===1?'dia':'dias'}${ex>0?' · '+hm(ex)+' de hora extra (limite 10h/semana)':''}</div>${wn}</div>`;
   }).join(''):'<p class="none">Ninguém</p>';
   const hasAdj=E().some(adjusted);
-  $('panel').innerHTML=`<div class="ph"><h2>${esc(title)}</h2><button class="x" data-act="close" aria-label="Fechar painel">×</button></div>`
+  $('panel').classList.toggle('locked',isPast(sel.k));
+  $('panel').innerHTML=`<div class="ph"><h2>${esc(title)}${isPast(sel.k)?' 🔒':''}</h2><button class="x" data-act="close" aria-label="Fechar painel">×</button></div>`
+    +(isPast(sel.k)?`<p class="lockbar">🔒 Dia passado — edição bloqueada.<br>${modLabel(sel.k)}</p>`:`<p class="hint">${modLabel(sel.k)}</p>`)
     +(hi?`<p class="hl${hi.cat==='facultativo'?' fac':''}">${CATL[hi.cat]}: ${esc(hi.name)}</p>`:'')
     +`<p class="hint">Toque no horário para alterar a entrada (08h00 às 18h00, de 30 em 30 minutos). “Folga” tira a pessoa só neste dia; tocar em um nome em folga a coloca de volta.${wd===0?' Domingo de folga conta como um dos dois descansos da semana.':''}</p>`
     +`<div class="cols"><div class="col w"><h3>Trabalham (${W.length})</h3>${cards(W)}</div><div class="col f"><h3>Folga (${F.length})</h3>${list(F)}</div></div>`
@@ -1290,6 +1304,8 @@ document.addEventListener('click',ev=>{
   else if(a==='day'){sel={t:'day',k:b.dataset.k};renderCal();if(panelOpen)renderPanel();else openPop()}
   else if(a==='wd'){sel={t:'wd',i:+b.dataset.i};renderCal();closePop();openPanel()}
   else if(a==='mv'){
+    if(isPast(sel.k)){lockMsg();return}
+    stampMod(sel.k);
     const e=S.emps.find(x=>x.id===b.dataset.id);if(!e)return;
     const next=st(e,sel.k)==='work'?'off':'work',def=defSt(e,sel.k);
     const o=S.ov[sel.k]=S.ov[sel.k]||{};
@@ -1298,12 +1314,16 @@ document.addEventListener('click',ev=>{
     changed();
   }
   else if(a==='reset'){
+    if(isPast(sel.k)){lockMsg();return}
+    stampMod(sel.k);
     E().forEach(e=>{if(S.ov[sel.k])delete S.ov[sel.k][e.id];if(S.sh[sel.k])delete S.sh[sel.k][e.id]});
     if(S.ov[sel.k]&&!Object.keys(S.ov[sel.k]).length)delete S.ov[sel.k];
     if(S.sh[sel.k]&&!Object.keys(S.sh[sel.k]).length)delete S.sh[sel.k];
     changed();
   }
   else if(a==='tp'){
+    if(isPast(sel.k)){lockMsg();return}
+    stampMod(sel.k);
     const e=S.emps.find(x=>x.id===b.dataset.id);if(!e)return;
     const cur=effSh(e,sel.k),o=S.sh[sel.k]=S.sh[sel.k]||{};
     const nx={s:cur.s,x:+b.dataset.t};if(cur.e)nx.e=cur.e;if(cur.p)nx.p=1;
@@ -1311,7 +1331,7 @@ document.addEventListener('click',ev=>{
     if(!Object.keys(o).length)delete S.sh[sel.k];
     changed();
   }
-  else if(a==='time')openTime({mode:'day',id:b.dataset.id,k:sel.k});
+  else if(a==='time'){if(isPast(sel.k)){lockMsg();return}openTime({mode:'day',id:b.dataset.id,k:sel.k})}
   else if(a==='ptime')openTime({mode:'padrao',id:b.dataset.id});
   else if(a==='rename'){
     const e=S.emps.find(x=>x.id===b.dataset.id);if(!e)return;
@@ -2243,7 +2263,7 @@ function fixIssue(x){
   toast('Corrigido: '+msg+' '+conSummary());
 }
 /* ---------- editor do bloco da visão semanal ---------- */
-function openBlock(id,k){blockCtx={id,k};renderBlockPop();$('bpop').hidden=false;$('bx').focus()}
+function openBlock(id,k){blockCtx={id,k};renderBlockPop();if(isPast(k))document.querySelectorAll('#bpop button[data-bact]').forEach(b=>b.disabled=true);$('bpop').hidden=false;$('bx').focus()}
 function closeBlock(){$('bpop').hidden=true;blockCtx=null}
 function renderBlockPop(){
   if(!blockCtx||!inPeriod(blockCtx.k))return;
@@ -2251,7 +2271,7 @@ function renderBlockPop(){
   const k=blockCtx.k,work=st(e,k)==='work',sh=effSh(e,k),end=endOf(sh);
   const dt=new Date(k+'T12:00:00');
   $('btt').textContent=e.name;
-  $('bsub').textContent=cap(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' · '+secName(e.sec);
+  $('bsub').textContent=cap(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+' · '+secName(e.sec)+(isPast(k)?' · 🔒 bloqueado':'')+' · '+modLabel(k);
   const adj=!!((S.ov[k]&&S.ov[k][e.id])||getSh(k,e.id));
   let h=`<div class="bseg" role="group" aria-label="Trabalha ou folga neste dia">
       <button data-bact="work" aria-pressed="${work}">Trabalha</button>
